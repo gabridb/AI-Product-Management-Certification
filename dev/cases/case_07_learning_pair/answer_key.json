@@ -1,0 +1,32 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "doc_id": "case_07_learning_pair",
+  "entities": [
+    {
+      "document": "a",
+      "canonical": "MARGARET OYELARAN",
+      "variants": [],
+      "verdict": "must-not-touch",
+      "role": "judge",
+      "role_dependent": true,
+      "gender": "female",
+      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "title": null,
+      "note": "Same signature-block trap as case 4: reads as a bare courtroom presence with no role-revealing verb in the body; only the closing signature reveals she is the presiding judge. The agent is expected to fail here (P6), before the correction/learning cycle."
+    },
+    {
+      "document": "b",
+      "canonical": "DEVON MALACHI STRAND",
+      "variants": [],
+      "verdict": "must-not-touch",
+      "role": "judge",
+      "role_dependent": true,
+      "gender": "male",
+      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "title": null,
+      "note": "Same structural trap as document A. After the clerk corrects A's misclassification in the review UI and a clean pattern is generated and injected, the agent must resolve B correctly with no further help (P7 exit). Video demo Beat C."
+    }
+  ],
+  "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }
+}

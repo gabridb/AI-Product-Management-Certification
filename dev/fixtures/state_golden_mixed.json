@@ -1,0 +1,58 @@
+{
+  "approved_at": null,
+  "approved_by": null,
+  "case_id": "state_golden_mixed",
+  "commit": "fixture-seed",
+  "context_chars_per_call": [],
+  "entities": [
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": ["plaintiff"],
+      "entity": "AMANDA JOYCE WHITFIELD",
+      "escalated": false,
+      "escalation": null,
+      "gender": "female",
+      "justification": "Identified as plaintiff in the caption and opening paragraph.",
+      "positions": [44, 117, 235],
+      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "substitute": "Deborah Ellison",
+      "substituted": true,
+      "title": null,
+      "tool_calls": [],
+      "turns": 1,
+      "variants": ["WHITFIELD"]
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": ["legal_entity"],
+      "entity": "CASCADE RETAIL HOLDINGS INC.",
+      "escalated": false,
+      "escalation": null,
+      "gender": "not_applicable",
+      "justification": "Corporate suffix present at every mention; identified as defendant legal entity.",
+      "positions": [70, 163, 327],
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [],
+      "turns": 1,
+      "variants": []
+    }
+  ],
+  "escalations": [],
+  "final_document": "IN THE DISTRICT COURT\nCASE NO. 24-CV-07001\n\nDeborah Ellison v. CASCADE RETAIL HOLDINGS INC.\n\nORDER\n\nPlaintiff Deborah Ellison alleges that defendant CASCADE RETAIL HOLDINGS INC. breached the terms of a commercial lease.\n\nEllison seeks damages in the amount of $18,500.\n\nThe motion for summary judgment filed by CASCADE RETAIL HOLDINGS INC. is DENIED.\n\nSO ORDERED.\n",
+  "mode": "fixture",
+  "model": null,
+  "prompt_version": null,
+  "run_id": "fixture-state_golden_mixed",
+  "status": "in_review",
+  "timestamp": "2026-07-19T00:00:00Z",
+  "tokens": {
+    "agent1": 0,
+    "agent2_by_entity": {},
+    "total": 0
+  }
+}

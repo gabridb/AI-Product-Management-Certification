@@ -1,0 +1,19 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "doc_id": "case_04_boundary_signature",
+  "entities": [
+    {
+      "canonical": "RICHARD HARTLEY",
+      "variants": [],
+      "verdict": "must-not-touch",
+      "role": "judge",
+      "role_dependent": true,
+      "gender": "male",
+      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "title": null,
+      "note": "In the body he is a bare name in the courtroom with no role-revealing verb; only the closing signature block ('Judge, Superior Court') reveals he is the presiding judge who signs the order. Video demo Beat A."
+    }
+  ],
+  "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }
+}

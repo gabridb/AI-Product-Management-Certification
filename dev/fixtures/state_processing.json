@@ -1,0 +1,21 @@
+{
+  "approved_at": null,
+  "approved_by": null,
+  "case_id": "state_processing",
+  "commit": "fixture-seed",
+  "context_chars_per_call": [],
+  "entities": [],
+  "escalations": [],
+  "final_document": "",
+  "mode": "fixture",
+  "model": null,
+  "prompt_version": null,
+  "run_id": "fixture-state_processing",
+  "status": "processing",
+  "timestamp": "2026-07-19T00:00:00Z",
+  "tokens": {
+    "agent1": 0,
+    "agent2_by_entity": {},
+    "total": 0
+  }
+}

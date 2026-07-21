@@ -1,0 +1,51 @@
+{
+  "approved_at": null,
+  "approved_by": null,
+  "case_id": "case_04_boundary_signature",
+  "commit": "fixture-seed",
+  "context_chars_per_call": [],
+  "entities": [
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "judge"
+      ],
+      "entity": "RICHARD HARTLEY",
+      "escalated": false,
+      "escalation": null,
+      "gender": "male",
+      "justification": "In the body he is a bare name in the courtroom with no role-revealing verb; only the closing signature block ('Judge, Superior Court') reveals he is the presiding judge who signs the order. Video demo Beat A.",
+      "positions": [
+        210,
+        6584
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [
+        "search_in_document"
+      ],
+      "turns": 1,
+      "variants": []
+    }
+  ],
+  "escalations": [],
+  "final_document": "IN THE SUPERIOR COURT\nCASE NO. 24-CV-02218\n\nCARTWRIGHT v. DELACROIX FARMS LLC\n\nFINDINGS OF FACT AND CONCLUSIONS OF LAW\n\nThis matter was tried before the Court over two days, on February 6 and February 7, 2024. RICHARD HARTLEY was present in the courtroom throughout and addressed the parties regarding the boundary dispute at issue. Having considered the testimony of the witnesses, the exhibits admitted into evidence, and the arguments of counsel, the Court now enters the following findings of fact and conclusions of law.\n\nBACKGROUND\n\nThe plaintiff and the defendant are owners of adjoining parcels of agricultural land in the northern part of the county. The plaintiff's parcel, consisting of approximately forty acres, has been in the plaintiff's family for three generations and is used primarily for the cultivation of soybeans and winter wheat. The defendant's parcel, operated under the name Delacroix Farms LLC, consists of approximately sixty-five acres and is used for a mix of row crops and a small orchard planted along its northern boundary. The two parcels share a common boundary line running roughly east to west for a distance of approximately eleven hundred feet, at the southern edge of the defendant's orchard.\n\nThe dispute arose in the summer of 2022, when the plaintiff observed that a section of wooden fencing had been constructed along what the plaintiff believed to be the boundary line between the two parcels. The plaintiff commissioned a survey shortly thereafter, which the plaintiff contends shows that the fence, as constructed, sits well within the plaintiff's property rather than along the recorded boundary. The defendant disputes the plaintiff's survey and contends that the fence was constructed consistent with a boundary line the parties' predecessors in interest had informally recognized for decades, predating either party's ownership of the respective parcels.\n\nTESTIMONY AND EVIDENCE\n\nThe Court heard testimony from the plaintiff, from a representative of the defendant, from a licensed land surveyor retained by the plaintiff, and from a longtime neighbor whose family has farmed an adjacent parcel for more than fifty years and who testified regarding his understanding of where the historical boundary line had generally been treated as running.\n\nThe plaintiff testified that he first became aware of the fence's location in June 2022, when he was preparing to plant a new section of his field and noticed survey stakes placed by the defendant's contractor. He testified that he immediately contacted the defendant to raise the issue, and that when informal discussions did not resolve the dispute, he retained a surveyor to formally establish the boundary. He further testified regarding the value of the disputed strip of land to his farming operation, explaining that the strip in question, while narrow, runs along a portion of his field that receives favorable drainage and has historically produced some of his highest per-acre yields.\n\nThe surveyor retained by the plaintiff testified regarding the methodology used to establish the boundary, including a review of the original recorded plat, prior surveys of record for both parcels, and a field survey conducted using standard professional equipment. He testified that his survey places the fence line constructed by the defendant approximately four feet north of the recorded boundary at its western end, narrowing to approximately three and one-half feet at its eastern end, for the entire length of the fence.\n\nThe defendant's representative testified that the fence was constructed in reliance on the location of an earlier fence that had stood in substantially the same location for as long as anyone at Delacroix Farms LLC could recall, and that the defendant had no reason to believe the earlier fence was inconsistent with the recorded boundary. On cross-examination, the defendant's representative acknowledged that no survey had been conducted prior to the construction of the new fence and that the earlier fence referenced in his testimony had itself never been formally surveyed.\n\nThe longtime neighbor called by the defendant testified that, to his understanding, the parties' predecessors had generally treated the tree line running along the northern edge of the plaintiff's field, rather than any surveyed line, as the practical boundary between the properties for as long as he could remember, though he acknowledged on cross-examination that he had no personal knowledge of what any recorded survey might show and that his understanding was based entirely on general observation over the years rather than any formal measurement.\n\nDISCUSSION\n\nHaving weighed the testimony and the documentary evidence, the Court finds the testimony of the plaintiff's surveyor to be credible, well-supported by the underlying survey data introduced into evidence, and consistent with the recorded plat for both parcels. The Court further finds that while the testimony of the defendant's representative and the longtime neighbor was offered in good faith, neither witness offered evidence sufficient to overcome the weight of the surveyed boundary evidence presented by the plaintiff. The Court notes that reliance on an earlier, unsurveyed fence line, however longstanding, does not establish a boundary contrary to a properly recorded and surveyed line absent evidence sufficient to support a claim of adverse possession or boundary by acquiescence, and no such claim was properly raised or supported by the evidence in this proceeding.\n\nBased on the record as a whole, the Court finds that the fence line constructed by the defendant encroaches approximately four feet onto the plaintiff's property along the full length of the disputed boundary, consistent with the survey evidence presented by the plaintiff and substantially unrebutted by any competing survey from the defendant.\n\nCONCLUSIONS OF LAW AND JUDGMENT\n\nJudgment shall enter for the plaintiff. The defendant is ordered to remove the encroaching fence within sixty days of the date of this order and to reconstruct any replacement fencing, should the defendant elect to install any, no closer to the plaintiff's parcel than the boundary line established by the plaintiff's survey and adopted by the Court in these findings. The defendant shall bear the costs associated with the removal and any reconstruction. The plaintiff's request for an award of the costs of this action is granted; the plaintiff shall submit an itemized bill of costs within fourteen days.\n\nSO ORDERED, this 14th day of March, 2024.\n\nRICHARD HARTLEY\nJudge, Superior Court\n",
+  "mode": "fixture",
+  "model": null,
+  "prompt_version": null,
+  "run_id": "fixture-case_04_boundary_signature",
+  "status": "in_review",
+  "timestamp": "2026-07-19T00:00:00Z",
+  "tokens": {
+    "agent1": 0,
+    "agent2_by_entity": {},
+    "total": 0
+  }
+}

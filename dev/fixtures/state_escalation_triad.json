@@ -1,0 +1,80 @@
+{
+  "approved_at": null,
+  "approved_by": null,
+  "case_id": "state_escalation_triad",
+  "commit": "fixture-seed",
+  "context_chars_per_call": [],
+  "entities": [
+    {
+      "clerk_action": null,
+      "confidence": "low",
+      "detected_roles": ["minor"],
+      "entity": "TAYLOR",
+      "escalated": true,
+      "escalation": { "category": "low_confidence", "reason": "no reliable proof of age submitted at the hearing" },
+      "gender": "not_applicable",
+      "justification": "Age cannot be resolved from the paragraph; escalated rather than guessed.",
+      "positions": [88],
+      "structure": { "first_names": 1, "surnames": 0, "married_surname": false },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [],
+      "turns": 1,
+      "variants": []
+    },
+    {
+      "clerk_action": null,
+      "confidence": "low",
+      "detected_roles": ["witness"],
+      "entity": "JORDAN",
+      "escalated": true,
+      "escalation": { "category": "indeterminate_gender", "reason": "unisex name, no grammatical marks (pronoun/title) in the surrounding text" },
+      "gender": "not_applicable",
+      "justification": "Gender could not be determined from context; needed for isomorphic substitute selection, so escalated.",
+      "positions": [197],
+      "structure": { "first_names": 1, "surnames": 0, "married_surname": false },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [],
+      "turns": 1,
+      "variants": []
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": ["witness"],
+      "entity": "PARTY FOUR",
+      "escalated": true,
+      "escalation": { "category": "exhausted_list", "reason": "names.json substitute list exhausted for this document" },
+      "gender": "not_applicable",
+      "justification": "Role resolved, but core/substitutes.py raised ListExhausted; the orchestrator escalates rather than inventing a name.",
+      "positions": [295],
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [],
+      "turns": 1,
+      "variants": []
+    }
+  ],
+  "escalations": [
+    { "entity": "TAYLOR", "category": "low_confidence", "reason": "no reliable proof of age submitted at the hearing" },
+    { "entity": "JORDAN", "category": "indeterminate_gender", "reason": "unisex name, no grammatical marks (pronoun/title) in the surrounding text" },
+    { "entity": "PARTY FOUR", "category": "exhausted_list", "reason": "names.json substitute list exhausted for this document" }
+  ],
+  "final_document": "IN THE FAMILY COURT\nCASE NO. 24-JV-00299\n\nIN RE: THREE MINORS\n\nORDER FOLLOWING HEARING\n\nTAYLOR was present at the hearing; no reliable proof of age was submitted.\n\nThe case worker also referred to JORDAN, whose gender could not be determined from the record.\n\nA third party, referred to only as PARTY FOUR, could not be assigned a substitute name because the approved list was exhausted during processing.\n\nSO ORDERED.\n",
+  "mode": "fixture",
+  "model": null,
+  "prompt_version": null,
+  "run_id": "fixture-state_escalation_triad",
+  "status": "in_review",
+  "timestamp": "2026-07-19T00:00:00Z",
+  "tokens": {
+    "agent1": 0,
+    "agent2_by_entity": {},
+    "total": 0
+  }
+}

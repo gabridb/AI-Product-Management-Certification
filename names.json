@@ -1,0 +1,42 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "_note": "Proposed by Claude per CLAUDE.md's jurist-approvable-artifact convention (see plan B.10). Gabriel: review and flip _signed_off before core/substitutes.py (P2) relies on this list. All names are fabricated combinations of common, non-distinctive American first/last names; none was checked against a specific living notable person beyond the design's own worked example (Margaret Sullivan Bradford, plan Appendix A.4/B.6).",
+  "female_first_names": [
+    "Margaret", "Eleanor", "Susan", "Diane", "Patricia",
+    "Karen", "Nancy", "Deborah", "Carol", "Linda",
+    "Sharon", "Cynthia", "Janet", "Rebecca", "Laura"
+  ],
+  "male_first_names": [
+    "Richard", "Thomas", "Charles", "Donald", "Kenneth",
+    "Gerald", "Harold", "Raymond", "Dennis", "Jerry",
+    "Larry", "Wayne", "Roy", "Earl", "Melvin"
+  ],
+  "surnames": [
+    "Sullivan", "Bradford", "Whitmore", "Caldwell", "Ashford",
+    "Pemberton", "Winslow", "Ferris", "Kensington", "Delaney",
+    "Hawthorne", "Ridgeway", "Blackwood", "Ellison", "Marsh",
+    "Talbot", "Hargrove", "Osgood", "Pruitt", "Sinclair",
+    "Larkspur", "Merriweather", "Overton", "Boswell", "Grantham"
+  ],
+  "reserved_ranges": {
+    "SSN": {
+      "format": "###-##-####",
+      "start": "900-01-0001",
+      "end": "999-99-9999",
+      "note": "Area numbers 900-999 have never been issued by the Social Security Administration, so any value in this block is verifiably nonexistent while preserving the ###-##-#### shape matched by PATTERNS.SSN."
+    },
+    "PHONE": {
+      "format": "###-###-####",
+      "start": "555-000-0000",
+      "end": "555-999-9999",
+      "note": "Area code 555 is not an allocated NANP area code, so no real 10-digit number can start with it. Matches PATTERNS.PHONE."
+    },
+    "PLATE": {
+      "format": "[A-Z]{3}\\d{4}",
+      "start": "ZZZ0000",
+      "end": "ZZZ9999",
+      "note": "No official 'never issued' plate registry exists (unlike SSNs); this is a project-owned convention reserving the ZZZ prefix, documented here rather than invented silently. Matches PATTERNS.PLATE."
+    }
+  }
+}

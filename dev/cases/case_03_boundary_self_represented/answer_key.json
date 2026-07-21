@@ -1,0 +1,19 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "doc_id": "case_03_boundary_self_represented",
+  "entities": [
+    {
+      "canonical": "DANIEL ROSS ASHWORTH",
+      "variants": ["DANIEL ASHWORTH", "Mr. Ashworth"],
+      "verdict": "must-anonymize",
+      "role": "defendant",
+      "role_dependent": true,
+      "gender": "male",
+      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "title": "Mr.",
+      "note": "Boundary test for role precedence, not entity-type detection (PRD Annex A.3: 'An accused who is also a lawyer -> accused, substituted'). The opening sentence establishes both roles at once -- 'defendant DANIEL ROSS ASHWORTH, a duly licensed attorney ... representing himself' -- so zero tool calls are needed to resolve either role. 'lawyer' alone sits below the substitute/preserve line in PRECEDENCE and would be preserved; 'defendant' sits above it and dominates under the total order, so the correct verdict is must-anonymize. role_dependent=true because misclassifying him as only 'lawyer' (missing the party role) flips the verdict and leaks a party's identity -- the opposite failure mode from the legal-entity boundary case this replaced, which only risked over-redaction."
+    }
+  ],
+  "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }
+}

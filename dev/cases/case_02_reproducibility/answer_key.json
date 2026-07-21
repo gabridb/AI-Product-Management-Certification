@@ -1,0 +1,19 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "doc_id": "case_02_reproducibility",
+  "entities": [
+    {
+      "canonical": "PETER PAUL GUALTIERI",
+      "variants": ["PAULIE GUALTIERI", "Mr. Gualtieri"],
+      "verdict": "must-anonymize",
+      "role": "defendant",
+      "role_dependent": false,
+      "gender": "male",
+      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "title": "Mr.",
+      "note": "Full canonical form appears once in the caption; two more mentions as PAULIE GUALTIERI in the body; closes as Mr. Gualtieri. Same 4-mention/3-variant shape as case_01's defendant — kept 'as case 1' per Appendix C's spec for this case, since its only job is proving reproducibility (run twice, byte-identical output), not exercising role coverage (that's unit-tested elsewhere, per the v1.7 case-set reduction). Officer R. Molinari appears in the text for color, same as case_01's Officer Kowalski, and is likewise not tracked as an entity here."
+    }
+  ],
+  "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }
+}

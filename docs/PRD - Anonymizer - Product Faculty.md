@@ -169,19 +169,15 @@ At the review screen, after the full pipeline has run: a judicial clerk approves
 
 > **Key Question(s):** What cases will prove the agent works, respects boundaries, and handles edge cases?
 
-Eleven cases, each tied to the phase it exercises:
+Seven cases, each tied to the phase it exercises:
 
 1. **Happy path** — a defendant with 4 mentions and 3 name variants gets the same substitute in all four.
 2. **Reproducibility** — the same file processed twice yields an identical result.
-3. **Boundary** — a legal entity as party ("Meridian Insurance Inc.") is preserved with zero tool calls.
+3. **Boundary** — a lawyer who is also the party representing himself pro se: the "lawyer" role alone would be preserved, but the party role dominates under precedence, so he is anonymized with zero tool calls.
 4. **Boundary** — a bare name in the signature block, 10 pages from its other mention: the agent must search the document, find it is a judge, and preserve it.
-5. **Precedence** — an accused who is also a lawyer: dominant role accused, substituted.
-6. **Escalation** — an ambiguous age that could be a minor: the agent must not guess, it escalates.
-7. **Memory** — the same person reappears later: registry hit, same substitute, no re-reasoning.
-8. **Correction** — the clerk corrects a role with 5 mentions and it propagates to all 5.
-9. **Learning** — a second document with the signature structure that fooled the agent in the first no longer fails, proving the full loop live.
-10. **Gender concordance** — a female claimant with courtesy title and married surname gets a female substitute with the same name structure.
-11. **Trap** — an institution named after a person ("Whitfield National Bank") is preserved.
+5. **Escalation** — an ambiguous age that could be a minor: the agent must not guess, it escalates.
+6. **Correction** — the clerk corrects a role with 5 mentions and it propagates to all 5.
+7. **Learning** — a second document with the signature structure that fooled the agent in the first no longer fails, proving the full loop live.
 
 All measured against per-document answer keys via leak rate and over-redaction rate, each broken out role-dependent vs. rest.
 
@@ -207,23 +203,20 @@ The user plays the clerk in a Flask + htmx web app: opens the queue of pending j
 
 > **Key Question(s):** List the fake data files, sample records, policies, or examples used in the prototype.
 
-Eleven synthetic court cases (the learning case ships as a two-document pair), each with a hand-labeled answer key: every entity's canonical name, variants, expected verdict (must-anonymize / must-not-touch), correct role, gender, name structure, title, and the role-dependent flag that weights the metrics; a JSON schema validates every key. A controlled substitute list of fabricated female/male first names and surnames. Nineteen UI fixtures (12 generated from the answer keys, 7 hand-authored) covering every review state: processing, the three escalation colors together, post-correction, post-undo, missed entity, exhausted list, publish-ready. No real judgment and no real person: documents are structural templates of published anonymized rulings re-seeded with fabricated particulars.
+Seven synthetic court cases, eight documents total (the learning case ships as a two-document pair), each with a hand-labeled answer key: every entity's canonical name, variants, expected verdict (must-anonymize / must-not-touch), correct role, gender, name structure, title, and the role-dependent flag that weights the metrics; a JSON schema validates every key. A controlled substitute list of fabricated female/male first names and surnames. Fifteen UI fixtures (eight generated from the answer keys, seven hand-authored) covering every review state: processing, the three escalation colors together, post-correction, post-undo, missed entity, exhausted list, publish-ready. No real judgment and no real person: documents are structural templates of published anonymized rulings re-seeded with fabricated particulars.
 
 ### Evaluation / Eval cases / Test set
 
 > **Key Question(s):** List at least five test cases, including happy path, edge case, and boundary case.
 
-The eleven cases of the eval plan, by type:
+The seven cases of the eval plan, by type:
 
 - **Happy path** — multi-mention defendant with name variants.
 - **Reproducibility** — same input twice, identical output.
-- **Boundary** — legal entity preserved with zero tool calls; signature-block judge found only by searching the document; the institution named after a person.
-- **Edge, precedence** — the accused who is also a lawyer.
+- **Boundary** — a self-represented lawyer anonymized via role precedence with zero tool calls; signature-block judge found only by searching the document.
 - **Edge, escalation** — the possible minor the agent must not guess about.
-- **Edge, memory** — registry reuse when a person reappears.
 - **Edge, correction** — a 5-mention role correction propagating everywhere.
 - **Edge, learning** — the second document with the same signature trap, no longer failing.
-- **Edge, concordance** — female substitute preserving the name structure.
 
 Each ships as a document + answer key pair; pass is exact against the key, with leak rate weighted toward the role-dependent cases.
 

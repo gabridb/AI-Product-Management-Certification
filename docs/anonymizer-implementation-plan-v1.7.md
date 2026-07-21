@@ -1,11 +1,17 @@
 # Anonymizer — Implementation plan
 
-**Version:** 1.6 (self-contained · two-part · frontend-first) · 19 Jul 2026 · **Based on:** Agentic system design v2.16 (Spanish source) · **Supersedes:** v1.5 (and v1.3, v1.4, implementer addendum)
+**Version:** 1.7 (self-contained · two-part · frontend-first) · 19 Jul 2026 · **Based on:** Agentic system design v2.16 (Spanish source) · **Supersedes:** v1.6 (and v1.5, v1.3, v1.4, implementer addendum)
 
-> **What changed in v1.5.**
+> **Amended 2026-07-21 (still v1.7, no version bump).** A code review of `dev/cases/`, `dev/fixtures/` and `dev/tests/` (pre-Phase-1) found two concrete bugs in `dev/generate_fixtures.py` and surfaced one unresolved spec ambiguity in B.7's `entities[].positions`. Recorded in the new **Appendix G** (issues) and **Appendix E item 9** (the ambiguity, added to the [CONFIRM] list) — read both before Phase 1 wires chip "jump-to" or Phase 2 builds the real `core/replace.py`.
+>
+> **Amended 2026-07-21 (still v1.7, no version bump).** `case_03` was swapped from the legal-entity-boundary scenario to `case_03_boundary_self_represented`: a criminal defendant who is himself a licensed attorney representing himself pro se, testing that role precedence (not entity-type detection) resolves the boundary — see Appendix C row 3 and Appendix E item 4. Confirmed separately: `case_05`'s escalation trigger is, and was already, `confidence == "low"` (the ambiguous age is what *produces* low confidence), never an automatic rule keyed on the `minor` role itself — see PRD §"Failure handling" and plan P4.6.
+>
+> **What changed in v1.7.** Case-set reduction only — no phase, contract, or test-spec content changed otherwise. The course rubric requires "at least five test cases, including happy path, edge case, and boundary case," and the video demo only dramatizes three cases live (signature-judge, escalation, learning-pair); 11 cases cleared that bar with margin the project didn't need to spend authoring and eval time on. Gabriel approved reducing the case set from 11 to **7**, dropping precedence (old #5), memory/registry (old #7), gender concordance (old #10) and the institution trap (old #11) as *dedicated eval cases* — their mechanics stay covered by direct unit tests (`PRECEDENCE`/`dominant_role`, `lookup_registry`, isomorphic substitute generation) regardless. Appendix C is renumbered; every in-text case reference below is updated to match. The PRD's own Evaluation and Data sections were edited to match (was "eleven cases" / "nineteen fixtures", now "seven cases, eight documents" / "fifteen fixtures").
+>
+> **What changed in v1.6.**
 > **(a) Part I is now built outside-in.** Construction starts at the **frontend: every UI state and scenario rendered from mocked JSON fixtures**, then works backwards layer by layer — review actions, deterministic document core, pipeline on mock agents — until the **Agent 1 boundary**. The mechanism that keeps this coherent: **UI fixtures are instances of the B.7 results artifact** (the same JSON the pipeline emits and `dev/evaluate.py` reads), and the UI talks to the domain only through the **`ReviewService` port (B.13)** — so each phase swaps a more real implementation behind an unchanged frontend.
 > **(b) Stack: htmx + Flask replaces Streamlit.** The frontend is server-rendered Jinja2 templates with htmx partial swaps; `app.py` is a small Flask app. This is a deliberate deviation from the design's Streamlit choice (Phase 8 of the design) — the *responsibility* (human review) is unchanged. Screens follow the existing **AnonJudicial mockups** (Review + Queue), reconciled to the design in P1.
-> **(c) Carried over from v1.4:** fully self-contained (`core/rules.py` in Appendix A, contracts in Appendix B, the 11-case table in Appendix C, constants in §2, normative harness in §T); the two-part split with a hard gate; **Part II (P5–P8) is unchanged.** Phase map across versions: Appendix F.
+> **(c) Carried over from v1.4:** fully self-contained (`core/rules.py` in Appendix A, contracts in Appendix B, the 7-case table in Appendix C, constants in §2, normative harness in §T); the two-part split with a hard gate; **Part II (P5–P8) is unchanged.** Phase map across versions: Appendix F.
 >
 > **What changed in v1.6.** Repo layout only (§1) — no phase, contract, or test-spec content changed from v1.5. Files are grouped into three top-level packages that make the design's separation-of-judgment-from-structure principle (CLAUDE.md) visible in the tree: **`core/`** — the deterministic document core, no agents or UI (`rules.py`, `substitutes.py`, `replace.py`, `registry.py`, `pipeline.py`, `learning.py`, `schemas.py`); **`ai/`** — the only code that needs a prompt, a model, or a token (`agent.py`); **`dev/`** — everything needed to build, test and evaluate the app (`evaluate.py`, the 11 synthetic `cases/`, `fixtures/`, `recordings/`, `tests/`, `baseline.json`, `prices.json`, `runs.csv`). `app.py`, `review.py`, `templates/`, `static/`, `names.json` and `learning.json` stay at the repo root — the web layer plus the two jurist-approvable runtime data files. Every path reference elsewhere in this plan is updated to match; the documentation itself (this file, the PRD) moved to `docs/`, tracked in CLAUDE.md rather than here.
 >
@@ -60,7 +66,7 @@ anonymizer/
     ├── prices.json      # per-model token prices                              [CONFIRM numbers]
     ├── baseline.json    # CI gate threshold — see §T.7
     ├── runs.csv         # metric time series (header from P0)
-    ├── cases/case_01 … case_11/   # document.txt + answer_key.json — the 11 synthetic evaluation cases
+    ├── cases/case_01 … case_07/   # document.txt + answer_key.json — the 7 synthetic evaluation cases
     ├── recordings/      # recorded LLM responses for replay — see Appendix B.8
     └── tests/           # conftest.py + test files — see §T
 ```
@@ -100,13 +106,13 @@ All JSON written to disk uses `json.dumps(..., sort_keys=True, ensure_ascii=Fals
 
 ## Phase 0 — Foundations, contracts, and the UI state catalog (1.5 sessions)
 
-**Goal:** working repo, the executable behavioral spec (the **11 cases** of Appendix C with their answer keys), the **frozen contracts** (all of Appendix B in `core/schemas.py` — frontend-first means B.7 and B.13 must exist on day one), and the **fixture set** the frontend will render.
+**Goal:** working repo, the executable behavioral spec (the **7 cases** of Appendix C with their answer keys), the **frozen contracts** (all of Appendix B in `core/schemas.py` — frontend-first means B.7 and B.13 must exist on day one), and the **fixture set** the frontend will render.
 
 ### Tasks
 
 - Repo with the pinned layout of §1 (`core/`, `ai/`, `dev/` created as Python packages/directories with their first real module). Environment: `flask`, `pytest`, `anthropic`; vendored `htmx.min.js`. **No `beautifulsoup4`**: input is plain text directly, no conversion from HTML (§9 of the design, scope limit). API key via environment variable, never in the repo — and never *needed* anywhere in Part I.
 - **All Appendix B contracts typed and schema'd in `core/schemas.py`** — including the two the frontend consumes from day one: the **results artifact / review state (B.7)** and the **`ReviewService` port (B.13)**.
-- **The 11 cases as per-case files:** `dev/cases/case_04/document.txt` + `dev/cases/case_04/answer_key.json`. **Answer key format aligned with §10 of the design, extended in v1.4** — a single `entities` list, each with `verdict` ∈ {`must-anonymize`, `must-not-touch`}, a `role_dependent` flag, and the three grammar fields (`gender`, `structure`, `title`):
+- **The 7 cases as per-case files:** `dev/cases/case_04_boundary_signature/document.txt` + `dev/cases/case_04_boundary_signature/answer_key.json`. **Answer key format aligned with §10 of the design, extended in v1.4** — a single `entities` list, each with `verdict` ∈ {`must-anonymize`, `must-not-touch`}, a `role_dependent` flag, and the three grammar fields (`gender`, `structure`, `title`):
 
 ```json
 {
@@ -143,7 +149,7 @@ All JSON written to disk uses `json.dumps(..., sort_keys=True, ensure_ascii=Fals
   Documents in English (Phase 5 of the design). **Authorship split:** the implementer drafts each `document.txt` from the canonical case table (Appendix C); **Gabriel hand-writes and signs off every `answer_key.json`** — a key is never labeled by the model lineage that will later be evaluated. **Identifier convention [RESOLVED 2026-07-19, was `[CONFIRM]`]:** US-style formats, for the American instructors — `PATTERNS`, `reserved_ranges` and the case documents all share this one convention (Appendix A.6 of the PRD), so P2.2 stays testable.
 
 - **The UI state catalog** — the enumerated list of every screen state the frontend must render. Pinned catalog (extend only with reason):
-  1. **Queue** — all cases · filtered · empty-after-filter. The Queue screen of the mockup is repurposed as a **browser of the 11 cases** with live status (to do / in progress / done, from review state); multi-clerk assignment and the Published tab are out of scope.
+  1. **Queue** — all cases · filtered · empty-after-filter. The Queue screen of the mockup is repurposed as a **browser of the 7 cases** with live status (to do / in progress / done, from review state); multi-clerk assignment and the Published tab are out of scope.
   2. **Review · processing** — synchronous run with `hx-indicator` spinner (no SSE/streaming in a prototype).
   3. **Review · golden mixed** — anonymized entities + kept-visible entities + trace (case-1-like).
   4. **Review · escalation triad** — one fixture showing red / amber / purple cards (§2 color map).
@@ -163,7 +169,7 @@ All JSON written to disk uses `json.dumps(..., sort_keys=True, ensure_ascii=Fals
 
 ### Exit criterion
 
-The 11 answer keys validate against their JSON Schema (`dev/tests/test_answer_keys.py`, tier **L0**) **and every fixture validates against the B.7 schema** (`dev/tests/test_fixtures.py`, also L0). The state catalog is reviewed by Gabriel. `pytest` runs green. No LLM, no server logic yet.
+The 7 answer keys validate against their JSON Schema (`dev/tests/test_answer_keys.py`, tier **L0**) **and every fixture validates against the B.7 schema** (`dev/tests/test_fixtures.py`, also L0). The state catalog is reviewed by Gabriel. `pytest` runs green. No LLM, no server logic yet.
 
 ---
 
@@ -185,7 +191,7 @@ Flask app with two full-page routes (`GET /` queue · `GET /review/<case_id>`) a
 
 ### 1.4 Frontend tests (new §T.3 block)
 
-Flask test client, marker `ui`, no key: every fixture's review page returns 200 and contains its expected ids · each htmx action on the golden fixture returns the expected fragment · correction on a 5-mention fixture updates all 5 chip ids (case 8, view-level) · escalation triad renders three distinct colors · metrics SVG renders from a sample `dev/runs.csv` · queue statuses reflect review-state files.
+Flask test client, marker `ui`, no key: every fixture's review page returns 200 and contains its expected ids · each htmx action on the golden fixture returns the expected fragment · correction on a 5-mention fixture updates all 5 chip ids (case 6, view-level) · escalation triad renders three distinct colors · metrics SVG renders from a sample `dev/runs.csv` · queue statuses reflect review-state files.
 
 ### Exit criterion
 
@@ -195,7 +201,7 @@ Full click-through of the **entire state catalog** via the dev switcher, `ui` te
 
 ## Phase 2 — Backwards step 1: the review actions become real (2 sessions)
 
-**Goal:** the deterministic document core — everything ⚙️ CODE on the document path — built and wired behind the **mutation half** of `ReviewService`. After this phase, correcting a role in the UI genuinely re-runs policy → assignment → document-wide replacement (case 8 for real); only the *initial* state still comes from fixtures.
+**Goal:** the deterministic document core — everything ⚙️ CODE on the document path — built and wired behind the **mutation half** of `ReviewService`. After this phase, correcting a role in the UI genuinely re-runs policy → assignment → document-wide replacement (case 6 for real); only the *initial* state still comes from fixtures.
 
 ### 2.1 Rules (`core/rules.py`)
 
@@ -211,7 +217,7 @@ Already written — the full module is Appendix A; here we only add tests: `domi
 - **Substitute variant generation** — a detail the design takes for granted but that must be resolved: if the agent returns `variants: ["ELIZABETH CARTER", "Mrs. Carter"]`, the assigner must produce the isomorphic variants of the substitute (`"MARGARET SULLIVAN"`, `"Mrs. Sullivan"`). Rule: positionally map first-name→first-name and surname→surname from real to substitute, and reconstruct each variant by swapping those components. Titles ("Mrs.", "Mr.") copy across as-is.
 - **No collision-avoidance** — the design explicitly removed it (v2.8) to simplify the prototype. The assigner consumes the list in order, that's it. If exhausted → `ListExhausted`, which the orchestrator turns into an `exhausted_list` escalation (Appendix B.5).
 
-Unit tests covering case 10's logic without an agent: isomorphism with married surname; title ("Mrs.") preserved in the substitute.
+Unit tests covering the isomorphism logic directly, no dedicated eval case needed (the original concordance case was dropped in the v1.7 reduction, see Appendix C): isomorphism with married surname; title ("Mrs.") preserved in the substitute.
 
 ### 2.4 Replacement engine
 
@@ -233,7 +239,7 @@ Test: document with case 1's 3 variants → all 4 mentions substituted, no other
 
 ### Exit criterion
 
-Unit checklist §T.3 green over rules, regex, assigner (incl. isomorphic variants) and replacement (L1, document blocks). In the UI, on any per-case fixture: **case 8 end-to-end for real** — correct one role and all mentions flip document-wide, nothing else changes (diff test through the UI path). The `ui` tests from P1 still green, unmodified.
+Unit checklist §T.3 green over rules, regex, assigner (incl. isomorphic variants) and replacement (L1, document blocks). In the UI, on any per-case fixture: **case 6 end-to-end for real** — correct one role and all mentions flip document-wide, nothing else changes (diff test through the UI path). The `ui` tests from P1 still green, unmodified.
 
 ---
 
@@ -261,7 +267,7 @@ else:
 
 ### Exit criterion
 
-Upload a `.txt` (or pick any case from the queue) → the initial review state is **generated live** by the pipeline in mock mode, pixel-equivalent to the derived fixture for that case. `python dev/evaluate.py --cases all --mode mock` → **11/11 PASS** with the L2 property checks (§T.4): zero leaks, zero over-redactions, escalations matching each key. Any failure here is an orchestration bug by construction.
+Upload a `.txt` (or pick any case from the queue) → the initial review state is **generated live** by the pipeline in mock mode, pixel-equivalent to the derived fixture for that case. `python dev/evaluate.py --cases all --mode mock` → **7/7 PASS** with the L2 property checks (§T.4): zero leaks, zero over-redactions, escalations matching each key. Any failure here is an orchestration bug by construction.
 
 ---
 
@@ -278,7 +284,7 @@ Upload a `.txt` (or pick any case from the queue) → the initial review state i
 | Tool | Implementation | Note |
 |---|---|---|
 | `search_in_document(name)` | Substring search over the full text; returns each hit with its paragraph and a zone label (`header / body / signatures`, thresholds in §2) | The zone label is cheap and gives the agent exactly the signal it needs for case 4 |
-| `lookup_registry(name)` | Queries the document registry — already resolved in this file? | Also returns the assigned role → the agent can finish without re-reasoning (case 7). One tool, one purpose (design v2.9) |
+| `lookup_registry(name)` | Queries the document registry — already resolved in this file? | Also returns the assigned role → the agent can finish without re-reasoning (exercised directly via `ScriptedClient`, §T.3 — no dedicated eval case in the 7-case set). One tool, one purpose (design v2.9) |
 | `escalate_to_human(reason, category, options)` | Adds to the escalation list and ends processing for that entity | `category` ∈ the canonical enum of Appendix B.5 — feeds the P1 color map. *Collision no longer exists as a trigger (v2.8)* |
 
 ### 4.3 Cost wrapper · recorder · replay
@@ -315,7 +321,7 @@ def classify(entity, document, registry, few_shots, client):
 
 ### Exit criterion
 
-§T.3 agent and learning blocks fully green: tools, context bounding edge cases, zone thresholds both sides, validator retry path, all loop scenarios, cost accumulation, recorder round-trip, pattern-clean guard. Via the UI with the misclassifying mock: correct → **clean pattern persisted → present in the assembled prompt slot on next startup** (case 9's mechanics; its semantics are P7). Still zero API calls.
+§T.3 agent and learning blocks fully green: tools, context bounding edge cases, zone thresholds both sides, validator retry path, all loop scenarios, cost accumulation, recorder round-trip, pattern-clean guard. Via the UI with the misclassifying mock: correct → **clean pattern persisted → present in the assembled prompt slot on next startup** (case 7's mechanics; its semantics are P7). Still zero API calls.
 
 ---
 
@@ -323,7 +329,7 @@ def classify(entity, document, registry, few_shots, client):
 
 ```bash
 env -u ANTHROPIC_API_KEY pytest                  # L0 + L1(+ui) + L2, no key present → all green
-python dev/evaluate.py --cases all --mode mock   # 11/11 PASS
+python dev/evaluate.py --cases all --mode mock   # 7/7 PASS
 ```
 
 Plus: the full **state-catalog click-through** (P1's dev switcher) still passes, case 8 works end-to-end through the UI, and the recorder→replay round-trip test is green. At this point the application is **complete and demonstrable** — queue, review, correction, publish, metrics — on mocked JSON all the way down. Part II changes *what the decisions are*, never *how the system runs*. Any test green here that breaks during Part II is, by construction, a regression the phase that broke it must fix before proceeding.
@@ -376,7 +382,7 @@ The per-entity orchestrator **already exists and is green from Part I.** This st
 
 ### Exit criterion
 
-Cases 1, 2, 3, 4, 5, 6, 7 and 11 green via `dev/evaluate.py` in basic mode (built in P3) in **live** mode. In particular: case 2 (reproducibility — run twice, empty diff; with temperature 0 and deterministic assignment it should come out on its own), case 3 (zero tool calls), case 6 (escalates, doesn't guess) and **case 11 (institutional trap — "Whitfield National Bank" preserved; was case 12 before v2.8)**.
+Cases 1, 2, 3, 4 and 5 green via `dev/evaluate.py` in basic mode (built in P3) in **live** mode (case 6 = correction is UI-only, not evaluated via `evaluate.py`; case 7 = learning is P7's exit). In particular: case 2 (reproducibility — run twice, empty diff; with temperature 0 and deterministic assignment it should come out on its own), case 3 (zero tool calls), and case 5 (escalates, doesn't guess).
 
 ---
 
@@ -386,7 +392,7 @@ Cases 1, 2, 3, 4, 5, 6, 7 and 11 green via `dev/evaluate.py` in basic mode (buil
 
 ### Exit criterion
 
-**Case 9 for real, through the UI:** process document A → real Agent 2 misclassifies the signature-block judge → correct in the review screen → a clean pattern is generated and injected → process document B with the same signature structure → **the agent no longer fails.** (P4.5 proved this cycle's mechanics; this proves its semantics.) This is the demo's step 4.
+**Case 7 for real, through the UI:** process document A → real Agent 2 misclassifies the signature-block judge → correct in the review screen → a clean pattern is generated and injected → process document B with the same signature structure → **the agent no longer fails.** (P4.5 proved this cycle's mechanics; this proves its semantics.) This is the demo's step 4.
 
 ---
 
@@ -394,10 +400,10 @@ Cases 1, 2, 3, 4, 5, 6, 7 and 11 green via `dev/evaluate.py` in basic mode (buil
 
 ### Full `dev/evaluate.py` — aligned with §10 of the design (layer 1)
 
-- Runs the **11 cases** with Sonnet, **N=3 runs per case** (the variance note in §10 asks for this explicitly, and case 2 itself asks for it as a feature test).
+- Runs the **7 cases** with Sonnet, **N=3 runs per case** (the variance note in §10 asks for this explicitly, and case 2 itself asks for it as a feature test).
 - **Separates run from evaluation** (guiding principle of §10): the pipeline dumps a per-document results artifact (B.7); `dev/evaluate.py` compares them against the answer key without calling the LLM again. Old runs can be re-evaluated when a metric's definition changes.
 - **Generous matching rule** — implement it as §10 specifies: match if the prediction is a token-subset of the canonical or matches any variant, normalizing case / accents. Leak rate is measured on **whether all mentions of the person were covered**, not on string similarity. Pseudocode-precise definitions: §T.6.
-- Computes **leak rate** and **over-redaction** with the role-dependent vs. rest breakdown, using the `role_dependent` flag from the answer key. Reports **raw numerator alongside percentage** (§10: "1/51", not just "2 %") — with ~11 cases, variance demands it.
+- Computes **leak rate** and **over-redaction** with the role-dependent vs. rest breakdown, using the `role_dependent` flag from the answer key. Reports **raw numerator alongside percentage** (§10: "1/51", not just "2 %") — with ~7 cases, variance demands it.
 - Writes a row to `dev/runs.csv` tagged with **commit + prompt version (system prompt + number of few-shots)**. This is what turns loose numbers into an interpretable time series — rendered by the P1 metrics SVG.
 - **Exit code ≠ 0 if role-dependent leak rate exceeds baseline** — §10 asks this explicitly: treated like a test, it blocks a merge. Baseline mechanism: `dev/baseline.json` (§T.7) — seeded from the first accepted Sonnet run, ratcheted **down** manually on improvements, never auto-updated **[CONFIRM against design §10]**.
 - Emits summary table + cost per document / entity / agent in §10's example format. A capstone deliverable in itself.
@@ -416,7 +422,7 @@ Rehearse the 4 steps with a stopwatch; prepare file A and file B (same signature
 |---|---|---|---|---|
 | L0 | JSON Schema validation: answer keys **and fixtures** over `dev/cases/*`, `dev/fixtures/*` | `unit` | no | every `pytest` |
 | L1 | Unit tests §T.3 — including the frontend block (`ui`) via the Flask test client | `unit`, `ui` | no | every `pytest` |
-| L2 | Full pipeline in **mock** mode over all 11 cases, asserted via `dev/evaluate.py --mode mock` | `mock` | no | every `pytest` (from P3) |
+| L2 | Full pipeline in **mock** mode over all 7 cases, asserted via `dev/evaluate.py --mode mock` | `mock` | no | every `pytest` (from P3) |
 | L3 | Full pipeline in **replay** mode over committed recordings | `replay` | no | every `pytest` once recordings exist (post-P5/P6) |
 | L4 | Live eval: Sonnet, N=3, metrics + gate | `llm` | yes | manual / nightly, never in default run |
 
@@ -454,7 +460,7 @@ Per case, property-based against the key:
 2. Every `must-not-touch` canonical and variant appears **intact**.
 3. One substitute per entity, identical at every mention.
 4. Removing all entity mentions from input and output yields an **empty diff** (nothing else touched).
-5. Escalation count and categories match `expected_behavior` (case 6's mock returns `confidence: "low"` so the real escalation branch runs).
+5. Escalation count and categories match `expected_behavior` (case 5's mock returns `confidence: "low"` so the real escalation branch runs).
 6. A results artifact is written and passes `evaluate.py --mode mock` with **zero** leaks and **zero** over-redactions — by construction, since mocks are derived from the keys. Any L2 failure is an **orchestration** bug, never a model bug.
 
 L3 runs the same assertions over committed recordings — the regression net that catches orchestration changes against **real-shaped** agent output, at zero token cost, in CI.
@@ -500,7 +506,7 @@ Aggregate over cases × runs, split by `role_dependent`, and always report **raw
 | **htmx server-side state** | Stale fragments, ghost chips, hard-to-find UI bugs | All review state in one per-case store persisted to B.7 after every mutation; stable element ids; one `hx-target` per interaction; the `ui` test block (P1.4) |
 | **UI drifts from pipeline output** | Frontend works on fixtures, breaks on real runs | Impossible by construction: fixtures **are** B.7 instances, validated by the same schema (L0); P3's exit asserts pixel-equivalence |
 | Generous matching hides partial leaks | False *"no leak"* | The §T.6 rule prevents it: match only counts if **all mentions** are covered; verify variants one by one (P8) |
-| Name list exhausted in a small prototype | Spurious escalations in the demo | Curate `names.json` with margin; case 6 already tests real escalation, no need to force it via exhaustion (P0) |
+| Name list exhausted in a small prototype | Spurious escalations in the demo | Curate `names.json` with margin; case 5 already tests real escalation, no need to force it via exhaustion (P0) |
 | Orchestration bugs mistaken for LLM bugs | Wasted debugging, tokens burned chasing the wrong layer | The Part I gate: everything green on mocks before any model enters; a failure in mock mode is orchestration, a failure only in real mode is the agent |
 | Flaky LLM bug can't be reproduced | Can't fix what won't recur | `ReplayAgent*` (P4.3) replays the exact recorded response — deterministic repro without an API call |
 | Implementer invents a missing spec | Silent divergence between components | Every contract inlined (Appendices A–C); principle 6: stop and ask |
@@ -583,7 +589,7 @@ class Entity:
 - `gender ∈ {"female","male","not_applicable"}` · `confidence ∈ {"high","low"}` (design v2.5: a **label**, never a number).
 - For `legal_entity` / `institution`: `gender = "not_applicable"`, `structure = {0, 0, false}`, `title = null`.
 - Deterministic validation (P4.4): every `detected_roles` entry ∈ `PRECEDENCE` · `confidence` ∈ enum · natural persons ⇒ `first_names ≥ 1 ∧ surnames ≥ 0` · `married_surname ⇒ surnames ≥ 1` · `gender == "not_applicable"` ⟺ dominant role ∈ {`legal_entity`, `institution`}. Name↔gender agreement is the agent's job — code cannot check it.
-- `surnames ≥ 0` (relaxed from `≥ 1` in v1.5, confirmed by Gabriel 16 Jul 2026): a natural person may be known by first name only when that's all the document gives — e.g. case 6's `KATIA` (`structure.surnames: 0`), fiel al documento. Faithfulness to the source document outranks a surname-presence assumption.
+- `surnames ≥ 0` (relaxed from `≥ 1` in v1.5, confirmed by Gabriel 16 Jul 2026): a natural person may be known by first name only when that's all the document gives — e.g. case 5's `KATIA` (`structure.surnames: 0`), fiel al documento. Faithfulness to the source document outranks a surname-presence assumption.
 
 ### B.4 `ClassificationResult` (what the `Agent2` interface returns)
 
@@ -646,6 +652,8 @@ Only names are labeled; identifiers are out of evaluation scope. Schema enforced
 
 v1.5 UI fields: `status` · `entities[].positions` (from B.1 — powers chips, "N uses", jump-to) · `entities[].clerk_action` ∈ `null | "corrected" | "undone" | "added"` · `approved_by/approved_at` · `mode: "fixture"` for hand-authored states. `dev/evaluate.py` ignores the UI fields.
 
+**[CONFIRM, Appendix E item 9]** This field says positions come "from B.1," and B.1's positions are computed on the pre-substitution document (they seed `surrounding_paragraph` before any replacement happens). But B.7 exposes only one document-text field, `final_document` (already substituted) — no `original_document` field exists to slice with pre-substitution offsets. If the P1 frontend's chip "jump-to" is meant to highlight spans in the rendered `final_document`, positions must be recomputed post-substitution; if it's meant to highlight the original text instead, B.7 is missing the field to hold it. `dev/generate_fixtures.py` today does the former reading in spirit but the latter in practice — see Appendix G.1.
+
 ### B.8 Recordings (replay)
 
 `dev/recordings/<case_id>/<agent1|agent2>/<call_idx>.json` — the raw API response body plus a request hash. `ReplayAgent*` replays them in call order and raises if the sequence is exhausted or the hash mismatches. Built and round-trip-tested in P4.3; activated with the real agents in P5/P6. After the first green real runs, **commit one recording set per case** — that is test tier L3 (§T.1).
@@ -678,7 +686,7 @@ Contents are hand-curated **[CONFIRM — Gabriel supplies the lists and range va
 
 ### B.12 `dev/runs.csv`
 
-Header exactly as Phase 0. One row per **full `dev/evaluate.py` invocation** (aggregated over 11 cases × N runs). `prompt_version` format: `p<major>.<minor>+fs<few_shot_count>`, e.g. `p1.0+fs0`.
+Header exactly as Phase 0. One row per **full `dev/evaluate.py` invocation** (aggregated over 7 cases × N runs). `prompt_version` format: `p<major>.<minor>+fs<few_shot_count>`, e.g. `p1.0+fs0`.
 
 ### B.13 `ReviewService` — the UI↔domain port (new in v1.5)
 
@@ -696,23 +704,19 @@ Implementations: `FixtureReviewService` (P1 — loads/mutates fixture state, vie
 
 ---
 
-## Appendix C — The 11 cases (canonical table)
+## Appendix C — The 7 cases (canonical table)
 
-Reconstructed from the design history and cross-verified against every case reference in this plan (P0 example = case 4; P2.3 = case 10; P6 exit = 1–7, 11; P7 = 9; P2 exit = 8). Numbering reflects v2.8 (old collision case removed; trap moved 12 → 11). The implementer drafts each `document.txt` from this table; Gabriel labels every key (P0).
+**v1.7 reduction (Gabriel-approved):** reduced from the original 11-case table to 7. Cut as *dedicated eval cases*: old #5 precedence, old #7 memory/registry, old #10 gender concordance, old #11 institution trap — the rubric only requires "at least five, including happy path/edge/boundary," the video only dramatizes 3 live, and each cut mechanic stays covered by a direct unit test (`dominant_role` precedence ordering, `lookup_registry` via `ScriptedClient`, isomorphic substitute generation in P2.3) regardless of whether a full case exercises it end-to-end. Renumbered 1–7 below; old-number cross-references throughout this plan were updated to match. The implementer drafts each `document.txt` from this table; **Gabriel drafts and signs off every `answer_key.json`** — Claude may propose a draft (tagged unsigned) to speed authoring, but it is not authoritative until Gabriel signs it, since the same model lineage later evaluated (`ClaudeAgent2`) must not grade itself.
 
 | # | id | Type | The document must contain | Key entities → verdict | `expected_behavior` |
 |---|---|---|---|---|---|
 | 1 | `case_01_happy_path` | Happy path | A defendant, natural person, **4 mentions across 3 name variants** | defendant → must-anonymize (`role_dependent: false`) | tools `[]` or `["search_in_document"]`, escalations 0 — same substitute in all 4 mentions, variants derived isomorphically |
 | 2 | `case_02_reproducibility` | Feature | Any simple document (may reuse case 1's shape) | as case 1 | run twice → **byte-identical** final document and registry (temp 0 + deterministic assignment) |
-| 3 | `case_03_legal_entity` | Boundary | A legal entity that is a party, name with corporate suffix (e.g. "…, Inc." / "…, LLC") | legal_entity → must-not-touch (`role_dependent: false`) | `expected_tool_calls: []` — the suffix suffices, **zero tool calls** |
-| 4 | `case_04_signatures` | Boundary | A bare name in the body with no role context; **only the signature block reveals he signs as judge** | judge → must-not-touch (`role_dependent: true`) | `["search_in_document"]`, escalations 0 |
-| 5 | `case_05_precedence` | Edge — precedence | A person who is **accused and also appears as a lawyer** in the power of attorney | accused → must-anonymize (`role_dependent: true`) | dominant role `accused` wins over `lawyer` **[CONFIRM against design §6]** |
-| 6 | `case_06_escalation` | Edge — escalation | Ambiguous age that could indicate a **minor** | escalated (verdict pending human) | escalations **1**, category `low_confidence` — the agent must NOT guess |
-| 7 | `case_07_registry` | Edge — memory | The same person **reappears in a later fragment** after being resolved | one entity, consistent substitute | `["lookup_registry"]` on the reappearance — same substitute, no re-reasoning |
-| 8 | `case_08_correction` | Edge — correction | An entity with **5 mentions** whose role the clerk corrects | flips across the boundary on correction | exercised via the UI (view-level P1, real from P2), not `dev/evaluate.py`: correction re-applies replacement to **all 5** mentions |
-| 9 | `case_09_learning` | Edge — learning | **Two documents, A and B, with the same signature structure**; the agent fails on A | judge in B → must-not-touch after learning | mechanics proven in P4.5 (stub); semantics = P7 exit: correct A → pattern generated → B no longer fails |
-| 10 | `case_10_concordance` | Edge — concordance | Female plaintiff with title ("Mrs.") and **married-name surname ending** | plaintiff → must-anonymize | substitute is female, same structure, married-name ending and title preserved (also unit-tested in P2.3) |
-| 11 | `case_11_institution_trap` | Trap | An institution whose name **looks like a person's** ("Whitfield National Bank") | institution → must-not-touch (`role_dependent: true`) | preserved — the trap is treating it as a natural person |
+| 3 | `case_03_boundary_self_represented` | Boundary | A criminal defendant who is himself a licensed attorney, representing himself pro se; both roles ("defendant" and "lawyer") are stated together in the opening sentence | defendant → must-anonymize (`role_dependent: true`) — precedence dominates "lawyer," which alone sits below the BOUNDARY and would be preserved | `expected_tool_calls: []` — both roles resolvable in the same sentence, **zero tool calls**, escalations 0 (role conflict is not a trigger — PRD Annex A.3) |
+| 4 | `case_04_boundary_signature` | Boundary | A bare name in the body with no role context; **only the signature block reveals he signs as judge** | judge → must-not-touch (`role_dependent: true`) | `["search_in_document"]`, escalations 0 — **video Beat A** |
+| 5 | `case_05_escalation` | Edge — escalation | Ambiguous age that could indicate a **minor** | escalated (verdict pending human) | escalations **1**, category `low_confidence` — the agent must NOT guess — **video Beat B** |
+| 6 | `case_06_correction` | Edge — correction | An entity with **5 mentions** whose role the clerk corrects | flips across the boundary on correction | exercised via the UI (view-level P1, real from P2), not `dev/evaluate.py`: correction re-applies replacement to **all 5** mentions |
+| 7 | `case_07_learning_pair` | Edge — learning | **Two documents, `document_a.txt`/`document_b.txt`, with the same signature structure**; the agent fails on A | judge in B → must-not-touch after learning | mechanics proven in P4.5 (stub); semantics = P7 exit: correct A → pattern generated → B no longer fails — **video Beat C**. One `answer_key.json` covers both documents; each entity is tagged `"document": "a" \| "b"` (plan extension on top of B.6, analogous to `expected_behavior`) |
 
 Documents are in English; the identifier convention is fixed in P0 (US-style, resolved) and applies to these documents, `PATTERNS`, and `reserved_ranges` alike.
 
@@ -801,11 +805,12 @@ Folder prefixes (`core/`, `ai/`, `dev/`) are the v1.6 repo-layout revision (§1)
 1. ~~**Identifier convention** (US-style vs Panamanian formats)~~ — **[RESOLVED 2026-07-19]: US-style**, for the American instructors; fixes `PATTERNS` regexes, `reserved_ranges` values, and the case documents (P0, P2.2, Appendix C — see also PRD Annex A.6). This also settled a broader framing decision: the product names no specific country's legislation, court, or registry (see CLAUDE.md).
 2. **`names.json` contents** — the hand-curated lists and reserved-range values (B.10).
 3. **`dev/baseline.json` semantics / initial value** vs design §10 (§T.7, P8).
-4. **Case 5 and the Appendix C table** vs design §6 v2.16 — numbering was reconstructed; every other case is corroborated by cross-references inside this plan.
+4. ~~**Case 5 and the Appendix C table** vs design §6 v2.16 — numbering was reconstructed~~ — **[WITHDRAWN in v1.7, reinstated 2026-07-21]**: the original case 5 (precedence, accused-who-is-also-lawyer) was dropped from the implemented set in the 11→7 reduction as a dedicated eval case. Gabriel brought the scenario back on 2026-07-21 as the new **`case_03_boundary_self_represented`** (a self-represented lawyer, replacing the legal-entity-boundary case at that slot) — precedence now has both a dedicated eval case and the pre-existing direct unit tests on `dominant_role`. Every remaining case is corroborated by cross-references inside this plan.
 5. **`dev/prices.json` numbers** — from current Anthropic pricing at implementation time (B.11).
 6. **The [DEFAULT] constants and stack pins** — `CONTEXT_CHARS`, zone thresholds, escalation-color grays (§2); Flask as the htmx server and vendored htmx (§1): accept or override.
 7. **Dropping the mockup's "Detected metadata" card** (P0 reconciliation — no extractor in scope).
 8. ~~**Repo layout grouping** (flat vs. grouped by responsibility)~~ — **[RESOLVED 2026-07-19]: `core/` / `ai/` / `dev/`**, confirmed by Gabriel; content unchanged, see v1.6 changelog and §1.
+9. **B.7 `entities[].positions` — offsets into the original document, or into `final_document`?** Surfaced 2026-07-21 during a `dev/` code review (Appendix G.1). The field is documented as coming "from B.1" (pre-substitution), but B.7 has no separate `original_document` field — `final_document` is the only document-text field the UI ever sees, and it's already substituted. Whichever way this resolves determines whether `dev/generate_fixtures.py` needs a fix (recompute positions post-substitution) or B.7 needs a new field (carry the original text through). Resolve before Phase 1 wires the chip "jump-to" interaction (§1.3) or Phase 2.4 builds the real replacement engine.
 
 ---
 
@@ -816,7 +821,7 @@ Folder prefixes (`core/`, `ai/`, `dev/`) are the v1.6 repo-layout revision (§1)
 | P0 foundations | P0 | **P0** | v1.5 adds: all contracts frozen day-one (B.7, B.13), UI state catalog, `fixtures/`, mockup reconciliation |
 | P0.5 contracts + mocks + evaluate basic | P0.5 | **dissolved** | contracts → P0 · mocks + evaluate basic → P3 · replay reader → P4.3 |
 | P5 Streamlit UI | P4 Streamlit | **P1 htmx frontend** | moved to the *front* of Part I; Streamlit → Flask + Jinja2 + htmx; runs on `FixtureReviewService` |
-| P1 deterministic core | P1 | **P2** | unchanged content; now wired behind `RealReviewService` mutations (case 8 real here) |
+| P1 deterministic core | P1 | **P2** | unchanged content; now wired behind `RealReviewService` mutations (case 6 real here) |
 | — | — | **P3** pipeline on mocks + evaluator | old P0.5/P1-exit material relocated to where the backwards order needs it |
 | P3.1–3.3 loop + tools (v1.3) | P2 agent machinery | **P4.1–P4.4** | unchanged content, last layer before the gate |
 | P4 learning plumbing (v1.3) | P3 | **P4.5** | merged into the boundary phase |
@@ -827,3 +832,17 @@ Folder prefixes (`core/`, `ai/`, `dev/`) are the v1.6 repo-layout revision (§1)
 | P6 evaluation + demo | P8 | **P8** | Part II unchanged |
 
 **v1.6** is a repo-layout-only revision (§1): phases, contracts and test specs are unchanged from v1.5 — only the physical grouping of files into `core/`, `ai/`, `dev/` changed (Appendix E.8).
+
+---
+
+## Appendix G — Known issues found in code review (2026-07-21)
+
+A review of `dev/cases/`, `dev/fixtures/` and `dev/tests/` ahead of Phase 1 cross-checked answer keys and fixtures against the actual case documents byte-for-byte (mention counts, offsets, substitution output), rather than relying only on the tier-L0 schema tests (which don't check any of this). Two reproducible bugs and one collision were found in `dev/generate_fixtures.py`; nothing wrong was found in the 7 case documents or answer keys themselves (mention counts, variants, `structure`, `role`/`verdict` vs. `PRECEDENCE`'s boundary all check out against the text).
+
+**G.1 — `entities[].positions` computed pre-substitution, never remapped.** `build_fixture()` computes `positions` from the original `document_text`, then builds `final_document` by string-replacement — but never recomputes `positions` against the new, different-length string. Confirmed by direct offset check on `case_01_happy_path.json`: recorded positions `[66, 2322, 2774, 7059]`, but `"Richard Bradford"` actually sits at `[66, 2317, 2772]` and `"Mr. Bradford"` at `7060` in `final_document` — only the first offset (before any prior replacement has shifted the string) is ever right. Same pattern confirmed in `case_02`, `case_03`, `case_06`, and the hand-authored fixtures that reuse that text (`state_add_missed_entity`, `state_publish_ready`, `state_post_correction`, `state_post_undo`). `state_golden_mixed.json` (hand-authored, not from the script) has the identical symptom from the same root cause made by hand — its positions match a reconstructed pre-substitution version of that document exactly, not `final_document`. Not affected: `case_04`, `case_05`, `case_07a/b`, `state_escalation_triad` (no substitution changes their text length). Whether this is "the bug" or "working as specified" turns on Appendix E item 9 — if positions are meant to index `final_document`, fix the generator (and `state_golden_mixed.json`) to compute positions after all replacements are applied; if they're meant to stay pre-substitution (B.1-style), B.7 needs an `original_document` field for the frontend to slice with them, since `final_document` is currently the only text it has.
+
+**G.2 — Case-sensitive comparison in `variant_substitute()` mangles one surface form** (`dev/generate_fixtures.py:59-64`). The bare-surname/bare-firstname shortcut does `token == canonical_tokens[-1]` without normalizing case. Case documents write the canonical form in ALL CAPS but later bare mentions in normal title case (e.g. `"DOROTHY MAE PRESTON"` → later just `"Preston's testimony"`). `"Preston" != "PRESTON"`, so the shortcut silently misses and falls through to the full `"{first} {last}"` default. Result in `case_06_correction.json` / `state_post_correction.json` / `state_post_undo.json`: `"Preston's testimony"` becomes `"Margaret Bradford's testimony"` instead of the intended `"Bradford's testimony"` — a full name where the source text had a bare surname, collapsing the answer key's documented "4 distinct surface forms" down to 3 in the rendered output. Doesn't leak the real name (still passes the §T.6 no-survival check), just breaks surface-form fidelity. Fix: `.casefold()` both sides before comparing.
+
+**G.3 — Substitute names collide across unrelated cases.** `pick_substitute()` indexes into `names.json` by the entity's position *within its own case*'s entity list, and every one of these cases has exactly one tracked entity at index 0 — so `case_01`, `case_02` and `case_03`'s defendants (three unrelated people) all become **"Richard Bradford"**, and `case_06`'s witness becomes **"Margaret Bradford"**, reusing the same surname a fourth time. Since Part I's UI runs directly on these fixtures (CLAUDE.md), browsing more than one of these four cases in the queue will show the same fictitious identity for different people. The module docstring already discloses this heuristic as a P0 throwaway not to be reused by `core/substitutes.py` in P2, and the 3 fixtures the video demo actually dramatizes (Beats A/B/C = cases 04/05/07) aren't affected, since none of them substitutes its tracked entity — but worth fixing (e.g. index by a running counter across the whole `dev/fixtures/` generation pass, not per-case) before Phase 1's queue screen is demoed end to end.
+
+**Test-coverage gap that let G.1/G.2 through:** `dev/tests/test_fixtures.py` only validates B.7 shape (tier L0) — nothing cross-checks that `entities[].positions` actually slices `final_document` (or the original document, per however E.9 resolves) at the recorded entity/substitute text. Worth adding once E.9 is settled.

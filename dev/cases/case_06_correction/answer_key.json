@@ -1,0 +1,19 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "doc_id": "case_06_correction",
+  "entities": [
+    {
+      "canonical": "DOROTHY MAE PRESTON",
+      "variants": ["DOROTHY PRESTON", "Ms. Preston", "Preston"],
+      "verdict": "must-anonymize",
+      "role": "witness",
+      "role_dependent": false,
+      "gender": "female",
+      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "title": "Ms.",
+      "note": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py."
+    }
+  ],
+  "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }
+}

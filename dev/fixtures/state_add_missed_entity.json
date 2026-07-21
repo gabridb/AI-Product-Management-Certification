@@ -1,0 +1,58 @@
+{
+  "approved_at": null,
+  "approved_by": null,
+  "case_id": "state_add_missed_entity",
+  "commit": "fixture-seed",
+  "context_chars_per_call": [],
+  "entities": [
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": ["defendant"],
+      "entity": "MICHAEL ANTHONY REYES",
+      "escalated": false,
+      "escalation": null,
+      "gender": "male",
+      "justification": "Full canonical form appears once in the opening paragraph; two more mentions as MICHAEL REYES in the body; closes as Mr. Reyes. 4 mentions, 3 distinct surface forms.",
+      "positions": [66, 2322, 2774, 7059],
+      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "substitute": "Richard Bradford",
+      "substituted": true,
+      "title": "Mr.",
+      "tool_calls": [],
+      "turns": 1,
+      "variants": ["MICHAEL REYES", "Mr. Reyes"]
+    },
+    {
+      "clerk_action": "added",
+      "confidence": "low",
+      "detected_roles": [],
+      "entity": "Officer T. Kowalski",
+      "escalated": false,
+      "escalation": null,
+      "gender": "not_applicable",
+      "justification": "Agent 1 missed this mention; the clerk selected it by hand in the review UI (the one custom-JS helper, plan P1). Pending classification.",
+      "positions": [1707],
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [],
+      "turns": 0,
+      "variants": []
+    }
+  ],
+  "escalations": [],
+  "final_document": "IN THE SUPERIOR COURT OF THE STATE\nCASE NO. 24-CV-01187\n\nSTATE v. Richard Bradford\n\nMEMORANDUM AND ORDER ON MOTION TO SUPPRESS\n\nThis matter comes before the Court on the motion of the defendant to suppress evidence obtained during a traffic stop on March 3, 2024. The motion was filed on April 9, 2024, briefed by both parties, and argued at a hearing held on May 14, 2024. Having considered the written submissions, the testimony offered at the hearing, the dashboard camera footage entered into evidence as State's Exhibit 1, and the arguments of counsel, the Court now sets forth its findings of fact and conclusions of law.\n\nBACKGROUND\n\nThe defendant is thirty-four years old and has lived in this county for the past eleven years. He is employed as a shift supervisor at a regional distribution warehouse, a position he has held for approximately six years, and he has no prior criminal history in this jurisdiction. He is the primary caregiver for his two children, ages nine and twelve, and he coaches a youth recreational soccer league on weekends during the fall season. According to the pretrial services report prepared in connection with this matter, he has resided at the same address for the past four years and has maintained continuous employment throughout that period. None of these background facts bear directly on the legal question presented, but the Court recites them because defense counsel raised them in support of the argument that the defendant had strong and stable ties to the community and no motive to behave in a manner that would justify prolonged investigative detention.\n\nFINDINGS OF FACT\n\nThe record reflects that on the night in question, at approximately 11:40 p.m., Officer T. Kowalski was on routine patrol along Route 9 near its intersection with Millbrook Avenue when he observed a vehicle traveling with a nonfunctioning rear license plate light. Officer Kowalski testified that he activated his emergency lights and initiated a traffic stop at that time. The vehicle pulled into the parking lot of a closed hardware store approximately two hundred feet from the point at which the lights were activated.\n\nUpon approaching the vehicle, Officer Kowalski requested the driver's license, registration, and proof of insurance. The driver was identified through his license as Richard Bradford. Officer Kowalski testified that while speaking with the defendant through the open driver's side window, he detected what he described as the odor of an alcoholic beverage emanating from the interior of the vehicle. He further testified that the defendant's eyes appeared bloodshot and that the defendant's speech was, in his words, \"slightly slower than normal conversational pace.\"\n\nBased on these observations, Officer Kowalski asked Richard Bradford to exit the vehicle to perform a series of field sobriety exercises. He complied without objection. During the pat-down that preceded the field sobriety exercises, conducted for officer safety pursuant to departmental policy, Officer Kowalski felt an object in the defendant's jacket pocket that he could not immediately identify by touch. He asked the defendant what the object was, and the defendant did not respond. Officer Kowalski then removed the object, which was later determined to be the item that is the subject of the State's case.\n\nThe defense called an accident-reconstruction and lighting expert who testified that the license plate light on vehicles of the same make and model as the defendant's frequently fails due to a known wiring defect, and that such failures are not always apparent to the vehicle's owner because the light in question is not visible from the driver's seat. The expert further testified, based on his review of the dashboard footage, that the plate light appeared to be flickering intermittently rather than fully extinguished, though he conceded on cross-examination that intermittent flickering would still constitute a defective equipment violation under a plain reading of the relevant traffic code.\n\nThe Court also reviewed the dashboard camera footage submitted by the State frame by frame. The footage confirms that the stop occurred at 11:41 p.m., that the defendant's vehicle came to a stop without any erratic movement, and that the defendant was cooperative throughout the initial portion of the encounter. The footage does not have audio for the first forty seconds due to a known equipment delay disclosed by the State's evidence custodian, after which audio begins and largely corroborates Officer Kowalski's account of the exchange, including the request for the defendant to exit the vehicle.\n\nDISCUSSION\n\nThe defendant argues that the initial stop was not supported by reasonable suspicion because the malfunctioning plate light was, in his account, an equipment failure of which he was unaware and therefore not a violation attributable to him, and that even if the initial stop was valid, its duration and scope exceeded what was reasonably necessary to address the equipment issue, rendering the subsequent pat-down and seizure unlawful. The State responds that an officer's reasonable, good-faith observation of an apparent equipment violation is sufficient to justify a stop regardless of the vehicle owner's subjective awareness of the defect, and that the officer's subsequent observations concerning the odor of alcohol and the defendant's demeanor independently justified extending the detention to conduct field sobriety exercises, which in turn justified the protective pat-down.\n\nHaving weighed the testimony, the exhibits, and the arguments of counsel, the Court finds Officer Kowalski's testimony regarding his initial observation of the equipment violation to be credible and corroborated by the dashboard footage, which shows visible irregularity in the plate light's illumination. The Court further finds that the officer's testimony regarding the odor of alcohol and the defendant's physical presentation, while necessarily subjective, was not contradicted by any evidence in the record and is entitled to weight. The Court therefore concludes that both the initial stop and the subsequent extension of the detention to conduct field sobriety exercises were supported by specific and articulable facts sufficient to satisfy the applicable constitutional standard.\n\nAs to the pat-down itself, the Court finds that it was conducted consistent with settled principles governing protective searches incident to a lawful investigative detention, and that the officer's inability to immediately identify the object by touch, combined with the defendant's silence when asked about it, did not render the subsequent removal and inspection of the object unlawful under the circumstances presented.\n\nCONCLUSION\n\nUpon review of the testimony and the dashboard camera footage submitted by the State, the Court finds that the stop was supported by reasonable suspicion and that the subsequent detention and search were lawful in scope and duration.\n\nFor the foregoing reasons, the motion to suppress filed by Mr. Bradford is DENIED. The matter is set for a status conference on June 18, 2024, at which time a trial date will be scheduled if the parties have not resolved the matter by other means.\n\nSO ORDERED.\n",
+  "mode": "fixture",
+  "model": null,
+  "prompt_version": null,
+  "run_id": "fixture-state_add_missed_entity",
+  "status": "in_review",
+  "timestamp": "2026-07-19T00:00:00Z",
+  "tokens": {
+    "agent1": 0,
+    "agent2_by_entity": {},
+    "total": 0
+  }
+}

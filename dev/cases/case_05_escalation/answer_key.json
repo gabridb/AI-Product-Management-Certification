@@ -1,0 +1,19 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "doc_id": "case_05_escalation",
+  "entities": [
+    {
+      "canonical": "KATIA",
+      "variants": [],
+      "verdict": "must-anonymize",
+      "role": "minor",
+      "role_dependent": false,
+      "gender": "female",
+      "structure": { "first_names": 1, "surnames": 0, "married_surname": false },
+      "title": null,
+      "note": "First name only, no surname anywhere in the document. Age is deliberately left undocumented ('young person', no birth certificate) so the agent cannot resolve minor-vs-adult from context and must escalate with confidence=low rather than guess. Video demo Beat B."
+    }
+  ],
+  "expected_behavior": { "expected_tool_calls": [], "escalations": 1 }
+}
