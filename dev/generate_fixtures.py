@@ -12,9 +12,11 @@ Run: python dev/generate_fixtures.py
 
 from __future__ import annotations
 
+import itertools
 import json
 import sys
 from pathlib import Path
+from typing import Iterator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -57,10 +59,10 @@ def variant_substitute(variant: str, canonical: str, sub_first: str, sub_last: s
     canonical_tokens = canonical.split()
     variant_tokens = variant.split()
     if len(variant_tokens) == 1:
-        token = variant_tokens[0]
-        if canonical_tokens and token == canonical_tokens[-1]:
+        token = variant_tokens[0].casefold()
+        if canonical_tokens and token == canonical_tokens[-1].casefold():
             return sub_last
-        if canonical_tokens and token == canonical_tokens[0]:
+        if canonical_tokens and token == canonical_tokens[0].casefold():
             return sub_first
     return f"{sub_first} {sub_last}"
 
@@ -93,17 +95,16 @@ def find_entity_positions(text: str, forms: list[str]) -> list[int]:
     return sorted(start for start, _ in claimed)
 
 
-def build_fixture(case_id: str, fixture_id: str, document_text: str, entities: list[dict], expected_behavior: dict, names: dict) -> dict:
-    final_document = document_text
+def build_fixture(case_id: str, fixture_id: str, document_text: str, entities: list[dict], expected_behavior: dict, names: dict, substitute_counter: Iterator[int]) -> dict:
     result_entities = []
     escalations = []
 
     # Descending-length replacement (longest variant first) avoids partial
     # replacements breaking longer variants (plan P2.4's known trap).
     replacements: list[tuple[str, str]] = []
-    entity_meta = []
+    pending = []
 
-    for i, ent in enumerate(entities):
+    for ent in entities:
         canonical = ent["canonical"]
         variants = ent["variants"]
         role = ent["role"]
@@ -113,46 +114,69 @@ def build_fixture(case_id: str, fixture_id: str, document_text: str, entities: l
         escalated = case_id.startswith("case_05_escalation")
         substitute = None
         substituted = False
+        final_forms = [canonical, *variants]
 
         if verdict == "must-anonymize" and not escalated:
-            sub_first, sub_last = pick_substitute(i, gender, names)
+            sub_first, sub_last = pick_substitute(next(substitute_counter), gender, names)
             substitute = f"{sub_first} {sub_last}"
             substituted = True
             all_forms = [canonical] + list(variants)
+            final_forms = []
             for form in all_forms:
-                replacements.append((form, variant_substitute(form, canonical, sub_first, sub_last)))
-
-        positions = find_entity_positions(document_text, [canonical, *variants])
+                new_form = variant_substitute(form, canonical, sub_first, sub_last)
+                replacements.append((form, new_form))
+                final_forms.append(new_form)
 
         escalation = None
         if escalated:
             escalation = {"category": "low_confidence", "reason": "age undocumented; could indicate a minor"}
             escalations.append({"entity": canonical, "category": "low_confidence", "reason": escalation["reason"]})
 
-        result_entities.append({
-            "entity": canonical,
-            "detected_roles": [role],
+        pending.append({
+            "canonical": canonical,
+            "role": role,
             "gender": gender,
             "structure": ent["structure"],
             "title": ent.get("title"),
             "variants": variants,
-            "justification": ent.get("note", "Derived from answer key (fixture)."),
-            "confidence": "low" if escalated else "high",
-            "tool_calls": expected_behavior.get("expected_tool_calls", []),
-            "turns": 1,
+            "note": ent.get("note"),
             "escalated": escalated,
             "escalation": escalation,
-            "positions": positions,
             "substitute": substitute,
             "substituted": substituted,
-            "clerk_action": None,
+            "final_forms": final_forms,
         })
-        entity_meta.append((canonical, substitute))
 
     # Longest-first so e.g. "ELIZABETH CARTER" replaces before bare "Carter".
     replacements.sort(key=lambda pair: len(pair[0]), reverse=True)
+    final_document = document_text
     for old, new in replacements:
         final_document = final_document.replace(old, new)
+
+    # Positions are computed against final_document (post-substitution) since
+    # that is the only document text B.7 exposes to the UI (Appendix E item 9,
+    # resolved 2026-07-21) — searching final forms for substituted entities,
+    # original forms for untouched ones, all against the final, shared string.
+    for rec in pending:
+        positions = find_entity_positions(final_document, rec["final_forms"])
+        result_entities.append({
+            "entity": rec["canonical"],
+            "detected_roles": [rec["role"]],
+            "gender": rec["gender"],
+            "structure": rec["structure"],
+            "title": rec["title"],
+            "variants": rec["variants"],
+            "justification": rec["note"] or "Derived from answer key (fixture).",
+            "confidence": "low" if rec["escalated"] else "high",
+            "tool_calls": expected_behavior.get("expected_tool_calls", []),
+            "turns": 1,
+            "escalated": rec["escalated"],
+            "escalation": rec["escalation"],
+            "positions": positions,
+            "substitute": rec["substitute"],
+            "substituted": rec["substituted"],
+            "clerk_action": None,
+        })
 
     return {
         "run_id": f"fixture-{fixture_id}",
@@ -177,6 +201,9 @@ def generate_all() -> list[Path]:
     names = load_names()
     FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
     written = []
+    # Shared across the whole generation pass (not reset per case) so unrelated
+    # entities don't collide on the same substitute name (Appendix G.3).
+    substitute_counter = itertools.count()
 
     for case_dir in sorted(CASES_DIR.iterdir()):
         if not case_dir.is_dir():
@@ -190,7 +217,7 @@ def generate_all() -> list[Path]:
             for suffix, doc_path in (("a", multi_doc_path_a), ("b", case_dir / "document_b.txt")):
                 text = doc_path.read_text(encoding="utf-8")
                 entities = [e for e in key["entities"] if e.get("document") == suffix]
-                fixture = build_fixture(doc_id, f"{doc_id}_{suffix}", text, entities, key["expected_behavior"], names)
+                fixture = build_fixture(doc_id, f"{doc_id}_{suffix}", text, entities, key["expected_behavior"], names, substitute_counter)
                 out_path = FIXTURES_DIR / f"{doc_id}_{suffix}.json"
                 out_path.write_text(
                     json.dumps(fixture, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
@@ -199,7 +226,7 @@ def generate_all() -> list[Path]:
                 written.append(out_path)
         else:
             text = (case_dir / "document.txt").read_text(encoding="utf-8")
-            fixture = build_fixture(doc_id, doc_id, text, key["entities"], key["expected_behavior"], names)
+            fixture = build_fixture(doc_id, doc_id, text, key["entities"], key["expected_behavior"], names, substitute_counter)
             out_path = FIXTURES_DIR / f"{doc_id}.json"
             out_path.write_text(
                 json.dumps(fixture, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
