@@ -28,7 +28,7 @@
 - **No `PRECEDENCE` role covers a public official acting in official duty** (e.g. a testifying police officer, distinct from `judge`/`prosecutor`/`clerk`/`lawyer`). Surfaced while drafting `case_02` (since reverted to not need one); `institution` was tried as a stand-in but is a poor fit — it models organizations, not people, so `core/schemas.py`'s gender check forces `not_applicable` on an actual person. **Gabriel's call (2026-07-21): documented only, no code change** — `PRECEDENCE` (`core/schemas.py:20`) is explicitly "a closed 16-role precedence list," sourced from the design doc, not something to extend without sign-off; nothing currently depends on this gap, since no case has an officer/public-official entity. Revisit if a future case needs one.
 - **Gabriel's sign-off on the 7 draft `answer_key.json` files** — read each, correct anything wrong, flip `_signed_off: true`. Until then treat them as provisional.
 - **`names.json` approval** — review the proposed lists and `reserved_ranges`, flip `_signed_off: true` (or edit and re-approve).
-- **Not yet located:** the AnonJudicial HTML mockups (`Anonymization Queue.dc.html`, `Anonymization Review.dc.html`) needed for Phase 1's frontend reconciliation. Not a P0 blocker (P0's three mockup-reconciliation decisions were already written into the plan), but needed before P1 frontend work starts.
+- **Not yet located:** the Anonymizer HTML mockups (`Anonymization Queue.dc.html`, `Anonymization Review.dc.html`) needed for Phase 1's frontend reconciliation. Not a P0 blocker (P0's three mockup-reconciliation decisions were already written into the plan), but needed before P1 frontend work starts.
 - **`dev/prices.json` numbers** — deferred to P4.3 (current Anthropic pricing at implementation time; don't invent).
 - **`dev/baseline.json` semantics** — deferred to P8.
 - The PRD's Annex and some corners of the docs still carry old Panama-specific framing language (see `CLAUDE.md` "Not yet reconciled") — the institution-trap instance of this is now moot since that case was cut, but a few other spots remain.
@@ -36,4 +36,4 @@
 
 ## Next step
 
-Start **Phase 1** of `docs/anonymizer-implementation-plan-v1.7.md`: the Flask + htmx frontend, rendering every UI-state-catalog entry from `dev/fixtures/` via `FixtureReviewService`. Locate or request the AnonJudicial mockups first if not already in hand.
+Start **Phase 1** of `docs/anonymizer-implementation-plan-v1.7.md`: the Flask + htmx frontend, rendering every UI-state-catalog entry from `dev/fixtures/` via `FixtureReviewService`. Locate or request the Anonymizer mockups first if not already in hand.
