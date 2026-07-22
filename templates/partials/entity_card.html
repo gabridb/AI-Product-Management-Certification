@@ -6,7 +6,6 @@
     {% if entity.confidence == "high" %}<span class="badge badge--high">High</span>{% else %}<span class="badge badge--low">Low</span>{% endif %}
   </div>
   <div class="meta">{{ entity.positions | length }} use{{ "s" if entity.positions | length != 1 else "" }} · {{ entity.detected_roles | join(", ") }}</div>
-  <div class="desc">{{ entity.justification }}</div>
   <div class="actions">
     <form hx-post="/review/{{ view.case_id }}/undo" hx-target="#review-main" hx-swap="innerHTML">
       <input type="hidden" name="canonical" value="{{ entity.entity }}">

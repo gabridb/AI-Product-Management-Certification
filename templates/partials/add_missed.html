@@ -3,7 +3,6 @@
     <span style="font-weight:600">{{ entity.entity }}</span>
     <span class="chip chip--pending">pending classification</span>
   </div>
-  <div class="desc">{{ entity.justification }}</div>
   <div class="actions">
     {% with button_label = "Classify" %}{% include "partials/actions.html" %}{% endwith %}
     <a href="#entity-{{ entity._index }}-0" class="btn btn-tertiary">Jump to →</a>

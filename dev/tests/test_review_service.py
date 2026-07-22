@@ -54,7 +54,7 @@ def test_correct_role_updates_entity_and_persists(service):
     assert entity["detected_roles"] == ["family_member"]
     assert entity["clerk_action"] == "corrected"
     # already must-anonymize before and after -> substitute is preserved, not cleared
-    assert entity["substitute"] == "Diane Hawthorne"
+    assert entity["substitute"] == "Patricia Ellison"
     assert entity["substituted"] is True
 
     # mutation persisted: a fresh service instance pointed at the same state_dir sees it
@@ -81,7 +81,7 @@ def test_undo_reverts_last_correction(service):
     entity = state["entities"][0]
     assert entity["detected_roles"] == ["witness"]
     assert entity["clerk_action"] == "undone"
-    assert entity["substitute"] == "Diane Hawthorne"
+    assert entity["substitute"] == "Patricia Ellison"
 
 
 @pytest.mark.unit
@@ -94,12 +94,12 @@ def test_undo_without_prior_correction_is_noop_on_role(service):
 
 @pytest.mark.unit
 def test_add_entity_creates_pending_card(service):
-    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1707])
+    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1886])
     added = [e for e in state["entities"] if e["clerk_action"] == "added"]
     assert len(added) == 1
     entity = added[0]
     assert entity["entity"] == "Officer T. Kowalski"
-    assert entity["positions"] == [1707]
+    assert entity["positions"] == [1886]
     assert entity["detected_roles"] == []
     assert entity["substituted"] is False
     assert entity["confidence"] == "low"
@@ -168,7 +168,7 @@ def test_present_buckets_escalation_triad_with_colors():
 
 @pytest.mark.unit
 def test_present_pending_bucket_for_added_entity(service):
-    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1707])
+    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1886])
     view = review.present(state)
     assert len(view["pending"]) == 1
     assert view["pending"][0]["entity"] == "Officer T. Kowalski"

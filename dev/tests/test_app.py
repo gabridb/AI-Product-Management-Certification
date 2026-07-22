@@ -106,7 +106,7 @@ def test_undo_htmx_action_reverts_role(client):
 def test_add_entity_htmx_action_creates_pending_card(client):
     response = client.post(
         "/review/case_01_happy_path/add_entity",
-        data={"text": "Officer T. Kowalski", "start": "1707"},
+        data={"text": "Officer T. Kowalski", "start": "1886"},
     )
     assert response.status_code == 200
     body = response.get_data(as_text=True)
