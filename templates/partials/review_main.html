@@ -25,7 +25,7 @@
     {% for entity in view.pending %}{% include "partials/add_missed.html" %}{% endfor %}
     {% endif %}
 
-    <div class="add-missed-trigger" onclick="anonAddMissedEntity('{{ view.case_id }}')"
+    <div class="add-missed-trigger" onmousedown="event.preventDefault()" onclick="anonAddMissedEntity('{{ view.case_id }}')"
          style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600">
       + Add missed entity — select text in the document, then click here
     </div>
