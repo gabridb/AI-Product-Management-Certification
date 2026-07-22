@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Anonymizer{% endblock %}</title>
+<script src="/static/htmx.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  /* Design tokens — design/DESIGN.md (Wise-inspired), the reference for this app's
+     visual system. `--purple` has no equivalent token in DESIGN.md: the plan's escalation
+     color map (§2) pins low_confidence=red / indeterminate_gender=amber / exhausted_list=purple,
+     but the design has no purple in its palette, so this one hex is an addition, not a swap. */
+  :root {
+    --primary: #9fe870;
+    --primary-active: #cdffad;
+    --primary-pale: #e2f6d5;
+    --ink: #0e0f0c;
+    --ink-deep: #163300;
+    --body: #454745;
+    --mute: #868685;
+    --canvas: #ffffff;
+    --canvas-soft: #e8ebe6;
+    --page: #f2f4f0;
+    --positive-deep: #054d28;
+    --warning: #ffd11a;
+    --warning-deep: #b86700;
+    --warning-content: #4a3b1c;
+    --negative: #d03238;
+    --negative-deep: #a72027;
+    --purple: #8b5cf6;
+    --purple-deep: #5b21b6;
+    --radius-card: 24px;
+    --radius-pill: 9999px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    font-family: 'Inter', system-ui, sans-serif;
+    color: var(--ink);
+  }
+  a { color: inherit; }
+
+  .nav-bar {
+    height: 64px;
+    background: var(--canvas);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .nav-bar .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 18px; }
+  .nav-bar .brand .dot { width: 22px; height: 22px; border-radius: 6px; background: var(--primary); }
+  .nav-bar nav { display: flex; gap: 20px; font-size: 14px; font-weight: 600; }
+  .nav-bar nav a { text-decoration: none; color: var(--mute); }
+  .nav-bar nav a.active { color: var(--ink); }
+
+  .page { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+  .card { background: var(--canvas); border-radius: var(--radius-card); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: var(--radius-pill);
+    padding: 10px 20px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+    text-decoration: none;
+  }
+  .btn-primary { background: var(--primary); color: var(--ink); }
+  .btn-primary:hover { background: var(--primary-active); }
+  .btn-secondary { background: var(--canvas-soft); color: var(--ink); }
+  .btn-secondary:hover { background: #dfe3dc; }
+  .btn-tertiary { background: var(--canvas); color: var(--mute); }
+  .btn-tertiary:hover { color: var(--ink); }
+
+  .pill { border-radius: var(--radius-pill); padding: 3px 12px; font-size: 13px; font-weight: 600; display: inline-block; }
+  .pill--todo { background: var(--canvas-soft); color: var(--body); }
+  .pill--progress { background: #fdf0c4; color: var(--warning-content); }
+  .pill--done { background: var(--primary-pale); color: var(--positive-deep); }
+
+  .badge { border-radius: var(--radius-pill); padding: 2px 10px; font-size: 12px; font-weight: 600; }
+  .badge--high { background: var(--primary-pale); color: var(--positive-deep); }
+  .badge--low { background: #fdf0c4; color: var(--warning-content); }
+
+  .chip { border-radius: 6px; padding: 1px 6px; font-weight: 600; }
+  .chip--anonymized { background: var(--primary-pale); color: var(--ink-deep); }
+  .chip--kept { background: transparent; color: var(--warning-content); border: 1px dashed var(--warning-deep); }
+  .chip--escalated { background: transparent; border: 1px dashed; }
+  .chip--red { border-color: var(--negative); color: var(--negative-deep); }
+  .chip--amber { border-color: var(--warning-deep); color: var(--warning-content); }
+  .chip--purple { border-color: var(--purple); color: var(--purple-deep); }
+  .chip--gray { border-color: var(--mute); color: var(--body); }
+  .chip--pending { background: transparent; border: 1px dashed var(--mute); color: var(--body); }
+
+  .doc-pane {
+    background: var(--canvas);
+    border-radius: var(--radius-card);
+    padding: 48px 56px;
+    font-size: 16px;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    text-align: justify;
+  }
+
+  .sidebar-section { background: var(--canvas); border-radius: var(--radius-card); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--mute); text-transform: uppercase; }
+  .entity-row { background: #f4f5f3; border-radius: 16px; padding: 14px; font-size: 14px; line-height: 1.5; }
+  .entity-row .mapping { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .entity-row .meta { font-size: 12px; color: var(--mute); font-weight: 600; margin-top: 2px; }
+  .entity-row .desc { font-size: 13px; color: var(--body); margin-top: 4px; }
+  .entity-row .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+  .entity-row form { display: inline-flex; gap: 6px; align-items: center; }
+  select { border: 1px solid var(--ink); border-radius: 12px; padding: 6px 10px; font-size: 13px; font-family: inherit; background: var(--canvas); }
+  input[type="text"] { border: 1px solid var(--ink); border-radius: 12px; padding: 9px 14px; font-size: 14px; font-family: inherit; background: var(--canvas); outline: none; }
+
+  .disclaimer { margin: 16px 0 0; font-size: 12px; color: var(--mute); text-align: center; }
+
+  main.review-grid { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+  aside#sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 88px; }
+
+  table.metrics-legend td { padding: 2px 8px; font-size: 13px; }
+</style>
+{% block head %}{% endblock %}
+<script>
+  // The one custom-JS allowance (plan §1): reads window.getSelection() offsets for
+  // "Add missed entity" and posts them via htmx. Defined once, globally, since the
+  // element it wires up lives inside htmx-swapped content (#review-main).
+  function anonAddMissedEntity(caseId) {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    const pane = document.getElementById('document-pane');
+    if (!pane || !pane.contains(range.startContainer)) return;
+    const preRange = range.cloneRange();
+    preRange.selectNodeContents(pane);
+    preRange.setEnd(range.startContainer, range.startOffset);
+    document.getElementById('add-missed-text').value = sel.toString();
+    document.getElementById('add-missed-start').value = String(preRange.toString().length);
+    htmx.trigger('#add-missed-form', 'submit');
+  }
+</script>
+</head>
+<body>
+  <header class="nav-bar">
+    <div class="brand"><span class="dot"></span><span>Anonymizer</span></div>
+    <nav>
+      <a href="/" class="{% block nav_queue %}{% endblock %}">Queue</a>
+      <a href="/metrics" class="{% block nav_metrics %}{% endblock %}">Metrics</a>
+      <a href="/dev/states">Dev states</a>
+    </nav>
+  </header>
+  <div class="page">
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>

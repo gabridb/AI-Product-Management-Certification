@@ -1,0 +1,46 @@
+<div id="document-pane" class="doc-pane">{{ view.document_html | safe }}</div>
+
+<aside id="sidebar">
+  <div class="sidebar-section">
+    <div class="eyebrow">AI decisions — review</div>
+    <div style="display:flex;gap:14px;font-size:12px;color:var(--body);font-weight:600;flex-wrap:wrap">
+      <span><span class="chip chip--anonymized">&nbsp;&nbsp;</span> Anonymized</span>
+      <span><span class="chip chip--kept">&nbsp;&nbsp;</span> Kept visible</span>
+    </div>
+
+    <div style="font-weight:600;display:flex;align-items:center;gap:8px">
+      Anonymized <span class="badge badge--high">{{ view.anonymized | length }}</span>
+    </div>
+    {% for entity in view.anonymized %}{% include "partials/entity_card.html" %}{% endfor %}
+
+    <div style="font-weight:600;display:flex;align-items:center;gap:8px;margin-top:4px">
+      Kept visible <span class="pill pill--todo">{{ view.kept | length }}</span>
+    </div>
+    {% for entity in view.kept %}{% include "partials/kept_card.html" %}{% endfor %}
+
+    {% if view.pending %}
+    <div style="font-weight:600;display:flex;align-items:center;gap:8px;margin-top:4px">
+      Pending classification <span class="pill pill--progress">{{ view.pending | length }}</span>
+    </div>
+    {% for entity in view.pending %}{% include "partials/add_missed.html" %}{% endfor %}
+    {% endif %}
+
+    <div class="add-missed-trigger" onclick="anonAddMissedEntity('{{ view.case_id }}')"
+         style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600">
+      + Add missed entity — select text in the document, then click here
+    </div>
+    <form id="add-missed-form" hx-post="/review/{{ view.case_id }}/add_entity" hx-target="#review-main" hx-swap="innerHTML" style="display:none">
+      <input type="hidden" id="add-missed-text" name="text">
+      <input type="hidden" id="add-missed-start" name="start">
+    </form>
+  </div>
+
+  {% if view.escalated %}
+  <div class="sidebar-section">
+    <div class="eyebrow">Escalations</div>
+    {% for entity in view.escalated %}{% include "partials/escalations.html" %}{% endfor %}
+  </div>
+  {% endif %}
+
+  {% include "partials/publish.html" %}
+</aside>

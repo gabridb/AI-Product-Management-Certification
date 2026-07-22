@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Queue · Anonymizer{% endblock %}
+{% block nav_queue %}active{% endblock %}
+{% block content %}
+
+<div style="margin-bottom:24px">
+  <h1 style="margin:0;font-size:32px;font-weight:600;letter-spacing:-0.96px">Queue</h1>
+  <p style="margin:8px 0 0;font-size:16px;color:var(--body)">Rulings assigned to you for anonymization review</p>
+</div>
+
+<form method="get" action="/" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;flex-wrap:wrap">
+  <input type="text" name="q" value="{{ q }}" placeholder="Search ruling, case number…" style="width:260px">
+  <select name="type" onchange="this.form.submit()">
+    {% for t in types %}
+    <option value="{{ t }}" {% if t == type_filter %}selected{% endif %}>Type: {{ t }}</option>
+    {% endfor %}
+  </select>
+  <noscript><button class="btn btn-secondary" type="submit">Filter</button></noscript>
+</form>
+
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:20px;font-size:14px;font-weight:600;flex-wrap:wrap">
+  {% for label in ["All", "To do", "In progress", "Done"] %}
+  <a href="/?status={{ label }}{% if type_filter != 'All' %}&type={{ type_filter }}{% endif %}{% if q %}&q={{ q }}{% endif %}"
+     class="pill {% if status_filter == label %}pill--done{% else %}pill--todo{% endif %}" style="text-decoration:none">
+    {{ label }} · {{ counts[label] }}
+  </a>
+  {% endfor %}
+</div>
+
+<div class="card" style="overflow:hidden">
+  <div style="display:grid;grid-template-columns:2.2fr 1fr 1.6fr 0.9fr 1fr 1.1fr;gap:16px;padding:14px 24px;font-size:12px;font-weight:600;letter-spacing:0.05em;color:var(--mute);text-transform:uppercase">
+    <span>Ruling</span><span>Type</span><span>Court</span><span>Entities</span><span>Status</span><span></span>
+  </div>
+
+  {% for case in cases %}
+  <div style="display:grid;grid-template-columns:2.2fr 1fr 1.6fr 0.9fr 1fr 1.1fr;gap:16px;padding:16px 24px;border-top:1px solid var(--canvas-soft);font-size:14px;align-items:center">
+    <div>
+      <div style="font-weight:600">{{ case.title }}</div>
+      <div style="font-size:13px;color:var(--mute);margin-top:2px">Case {{ case.case_number }}</div>
+    </div>
+    <span style="color:var(--body)">{{ case.type_label }}</span>
+    <span style="color:var(--body)">{{ case.court }}</span>
+    <span><span style="font:600 12px 'Inter';background:var(--canvas-soft);border-radius:6px;padding:2px 8px">{{ case.entities_count }}</span></span>
+    <span>
+      {% if case.status == "approved" %}<span class="pill pill--done">Done</span>
+      {% elif case.status == "processing" %}<span class="pill pill--progress">In progress</span>
+      {% else %}<span class="pill pill--todo">To do</span>{% endif %}
+    </span>
+    <span style="text-align:right">
+      <a href="/review/{{ case.case_id }}" class="btn btn-secondary">
+        {% if case.status == "approved" %}View{% elif case.status == "processing" %}Resume{% else %}Start review{% endif %}
+      </a>
+    </span>
+  </div>
+  {% endfor %}
+
+  {% if no_results %}
+  <div style="padding:32px 24px;text-align:center;font-size:14px;color:var(--mute);border-top:1px solid var(--canvas-soft)">No rulings match your filters.</div>
+  {% endif %}
+</div>
+
+<p class="disclaimer">AI can make mistakes. Review important information.</p>
+{% endblock %}

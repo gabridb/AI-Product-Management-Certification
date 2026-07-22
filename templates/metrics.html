@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Metrics · Anonymizer{% endblock %}
+{% block nav_metrics %}active{% endblock %}
+{% block content %}
+<h1 style="font-size:32px;font-weight:600;letter-spacing:-0.96px">Metrics</h1>
+<p style="color:var(--body)">One row per <code>dev/evaluate.py</code> run, aggregated over the 7 cases.</p>
+
+<div class="card" style="padding:24px">
+  {% if not rows %}
+  <p style="color:var(--mute);text-align:center;padding:32px 0">No runs recorded yet in <code>dev/runs.csv</code>.</p>
+  {% else %}
+  <svg width="{{ chart.width }}" height="{{ chart.height }}" viewBox="0 0 {{ chart.width }} {{ chart.height }}">
+    <rect x="0" y="0" width="{{ chart.width }}" height="{{ chart.height }}" fill="var(--canvas)"></rect>
+    {% if "leak_role_dep" in chart.series %}
+    <polyline points="{{ chart.series['leak_role_dep'] }}" fill="none" stroke="var(--negative)" stroke-width="2"></polyline>
+    {% endif %}
+    {% if "over_role_dep" in chart.series %}
+    <polyline points="{{ chart.series['over_role_dep'] }}" fill="none" stroke="var(--warning-deep)" stroke-width="2"></polyline>
+    {% endif %}
+    {% if "autonomous_resolution" in chart.series %}
+    <polyline points="{{ chart.series['autonomous_resolution'] }}" fill="none" stroke="var(--positive-deep)" stroke-width="2"></polyline>
+    {% endif %}
+  </svg>
+  <table class="metrics-legend">
+    <tr><td><span style="color:var(--negative)">■</span> leak rate (role-dependent)</td>
+        <td><span style="color:var(--warning-deep)">■</span> over-redaction rate (role-dependent)</td>
+        <td><span style="color:var(--positive-deep)">■</span> autonomous resolution</td></tr>
+  </table>
+
+  <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:13px">
+    <thead>
+      <tr style="text-align:left;color:var(--mute);text-transform:uppercase;font-size:11px">
+        <th style="padding:6px 12px">Commit</th><th>Date</th><th>Prompt</th>
+        <th>Leak (role-dep)</th><th>Leak (rest)</th>
+        <th>Over (role-dep)</th><th>Over (rest)</th>
+        <th>Autonomous</th><th>Tokens/doc</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr style="border-top:1px solid var(--canvas-soft)">
+        <td style="padding:6px 12px">{{ row.commit }}</td><td>{{ row.date }}</td><td>{{ row.prompt_version }}</td>
+        <td>{{ row.leak_role_dep }}</td><td>{{ row.leak_rest }}</td>
+        <td>{{ row.over_role_dep }}</td><td>{{ row.over_rest }}</td>
+        <td>{{ row.autonomous_resolution }}</td><td>{{ row.tokens_per_document }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

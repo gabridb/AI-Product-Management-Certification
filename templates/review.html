@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ view.title }} · Anonymizer{% endblock %}
+{% block nav_queue %}{% endblock %}
+{% block content %}
+
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px">
+  <div>
+    <span class="pill pill--done" style="margin-bottom:12px">{{ view.type_label }}</span>
+    <h1 style="margin:0;font-size:32px;font-weight:600;letter-spacing:-0.96px;line-height:1.2">Case No. {{ view.case_number }}</h1>
+    <p style="margin:8px 0 0;font-size:16px;color:var(--body)">{{ view.court }}</p>
+  </div>
+  <span style="font-size:14px;color:var(--mute);font-weight:600">
+    {% if view.status == "approved" %}<span class="pill pill--done">Done</span>
+    {% elif view.status == "processing" %}<span class="pill pill--progress">In progress</span>
+    {% else %}<span class="pill pill--todo">To do</span>{% endif %}
+  </span>
+</div>
+
+<main class="review-grid" id="review-main">
+  {% include "partials/review_main.html" %}
+</main>
+
+{% endblock %}

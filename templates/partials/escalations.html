@@ -1,0 +1,11 @@
+<div class="entity-row entity-row--{{ entity.escalation_color }}" id="card-{{ entity._index }}">
+  <div class="mapping">
+    <span style="font-weight:600">{{ entity.entity }}</span>
+    <span class="chip chip--escalated chip--{{ entity.escalation_color }}">{{ entity.escalation.category.replace("_", " ") }}</span>
+  </div>
+  <div class="desc">{{ entity.escalation.reason }}</div>
+  <div class="actions">
+    {% with button_label = "Resolve" %}{% include "partials/actions.html" %}{% endwith %}
+    <a href="#entity-{{ entity._index }}-0" class="btn btn-tertiary">Jump to →</a>
+  </div>
+</div>

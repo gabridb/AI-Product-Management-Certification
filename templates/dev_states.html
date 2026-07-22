@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Dev states · Anonymizer{% endblock %}
+{% block content %}
+<h1 style="font-size:32px;font-weight:600;letter-spacing:-0.96px">Dev state switcher</h1>
+<p style="color:var(--body)">Every fixture in <code>dev/fixtures/</code> — the full UI state catalog (plan v1.7, P0), one click away.</p>
+<div class="card" style="padding:8px 0">
+  {% for fixture_id in fixture_ids %}
+  <a href="/review/{{ fixture_id }}" style="display:block;padding:12px 24px;border-top:1px solid var(--canvas-soft);text-decoration:none;color:var(--ink);font-weight:600">
+    {{ fixture_id }}
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

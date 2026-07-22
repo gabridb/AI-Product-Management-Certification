@@ -1,0 +1,210 @@
+"""Tests for review.py (B.13 ReviewService port) — FixtureReviewService, P1.
+
+Test-first per CLAUDE.md: written before review.py exists. All L1 (`unit`), no key.
+"""
+
+import json
+
+import pytest
+
+import review
+
+
+@pytest.fixture
+def service(tmp_path):
+    """A FixtureReviewService reading the real dev/fixtures/ but writing mutations
+    to an isolated tmp_path, so tests never touch dev/review_state/."""
+
+    return review.FixtureReviewService(state_dir=tmp_path)
+
+
+@pytest.mark.unit
+def test_load_returns_fixture_content(service):
+    state = service.load("case_01_happy_path")
+    assert state["case_id"] == "case_01_happy_path"
+    assert state["entities"][0]["entity"] == "MICHAEL ANTHONY REYES"
+    assert state["entities"][0]["substitute"] == "Richard Bradford"
+
+
+@pytest.mark.unit
+def test_load_unknown_case_raises(service):
+    with pytest.raises(FileNotFoundError):
+        service.load("case_99_does_not_exist")
+
+
+@pytest.mark.unit
+def test_process_with_case_id_delegates_to_load(service):
+    via_process = service.process("case_01_happy_path", None)
+    via_load = service.load("case_01_happy_path")
+    assert via_process == via_load
+
+
+@pytest.mark.unit
+def test_process_without_case_id_not_implemented_yet(service):
+    # P1: the initial state always comes from fixtures; a live run over raw
+    # text is P3's job (the pipeline on mock agents).
+    with pytest.raises(NotImplementedError):
+        service.process(None, "raw document text")
+
+
+@pytest.mark.unit
+def test_correct_role_updates_entity_and_persists(service):
+    state = service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "family_member")
+    entity = state["entities"][0]
+    assert entity["detected_roles"] == ["family_member"]
+    assert entity["clerk_action"] == "corrected"
+    # already must-anonymize before and after -> substitute is preserved, not cleared
+    assert entity["substitute"] == "Diane Hawthorne"
+    assert entity["substituted"] is True
+
+    # mutation persisted: a fresh service instance pointed at the same state_dir sees it
+    reloaded = review.FixtureReviewService(state_dir=service._state_dir).load("case_06_correction")
+    assert reloaded["entities"][0]["detected_roles"] == ["family_member"]
+
+
+@pytest.mark.unit
+def test_correct_role_unknown_role_rejected(service):
+    with pytest.raises(ValueError):
+        service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "not_a_real_role")
+
+
+@pytest.mark.unit
+def test_correct_role_unknown_entity_rejected(service):
+    with pytest.raises(review.EntityNotFound):
+        service.correct_role("case_06_correction", "NOT IN THIS CASE", "witness")
+
+
+@pytest.mark.unit
+def test_undo_reverts_last_correction(service):
+    service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "family_member")
+    state = service.undo("case_06_correction", "DOROTHY MAE PRESTON")
+    entity = state["entities"][0]
+    assert entity["detected_roles"] == ["witness"]
+    assert entity["clerk_action"] == "undone"
+    assert entity["substitute"] == "Diane Hawthorne"
+
+
+@pytest.mark.unit
+def test_undo_without_prior_correction_is_noop_on_role(service):
+    state = service.undo("case_01_happy_path", "MICHAEL ANTHONY REYES")
+    entity = state["entities"][0]
+    assert entity["detected_roles"] == ["defendant"]
+    assert entity["clerk_action"] == "undone"
+
+
+@pytest.mark.unit
+def test_add_entity_creates_pending_card(service):
+    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1707])
+    added = [e for e in state["entities"] if e["clerk_action"] == "added"]
+    assert len(added) == 1
+    entity = added[0]
+    assert entity["entity"] == "Officer T. Kowalski"
+    assert entity["positions"] == [1707]
+    assert entity["detected_roles"] == []
+    assert entity["substituted"] is False
+    assert entity["confidence"] == "low"
+
+
+@pytest.mark.unit
+def test_approve_sets_status_and_signoff(service):
+    state = service.approve("case_01_happy_path", "clerk.demo")
+    assert state["status"] == "approved"
+    assert state["approved_by"] == "clerk.demo"
+    assert state["approved_at"] is not None
+
+
+@pytest.mark.unit
+def test_list_case_ids_returns_only_case_fixtures():
+    ids = review.list_case_ids()
+    assert "case_01_happy_path" in ids
+    assert "case_07_learning_pair_a" in ids
+    assert "case_07_learning_pair_b" in ids
+    assert "state_golden_mixed" not in ids
+
+
+@pytest.mark.unit
+def test_list_all_fixture_ids_includes_state_fixtures():
+    ids = review.list_all_fixture_ids()
+    assert "state_golden_mixed" in ids
+    assert "case_01_happy_path" in ids
+
+
+@pytest.mark.unit
+def test_present_parses_case_bar_fields(service):
+    state = service.load("case_01_happy_path")
+    view = review.present(state)
+    assert view["court"] == "IN THE SUPERIOR COURT OF THE STATE"
+    assert view["case_number"] == "24-CV-01187"
+    assert view["title"] == "STATE v. Richard Bradford"
+    assert view["type_label"] == "Happy path"
+    assert view["status_label"] == "To do"
+
+
+@pytest.mark.unit
+def test_present_buckets_entities_golden_mixed():
+    state = json.loads(
+        (review.FIXTURES_DIR / "state_golden_mixed.json").read_text(encoding="utf-8")
+    )
+    view = review.present(state)
+    assert len(view["anonymized"]) == 1
+    assert len(view["kept"]) == 1
+    assert len(view["escalated"]) == 0
+    assert view["anonymized"][0]["entity"] == "AMANDA JOYCE WHITFIELD"
+    assert view["kept"][0]["entity"] == "CASCADE RETAIL HOLDINGS INC."
+
+
+@pytest.mark.unit
+def test_present_buckets_escalation_triad_with_colors():
+    state = json.loads(
+        (review.FIXTURES_DIR / "state_escalation_triad.json").read_text(encoding="utf-8")
+    )
+    view = review.present(state)
+    assert len(view["escalated"]) == 3
+    colors = {e["entity"]: e["escalation_color"] for e in view["escalated"]}
+    assert colors["TAYLOR"] == "red"
+    assert colors["JORDAN"] == "amber"
+    assert colors["PARTY FOUR"] == "purple"
+
+
+@pytest.mark.unit
+def test_present_pending_bucket_for_added_entity(service):
+    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1707])
+    view = review.present(state)
+    assert len(view["pending"]) == 1
+    assert view["pending"][0]["entity"] == "Officer T. Kowalski"
+
+
+@pytest.mark.unit
+def test_render_document_html_wraps_substitute_chips():
+    state = json.loads(
+        (review.FIXTURES_DIR / "case_01_happy_path.json").read_text(encoding="utf-8")
+    )
+    html = review.render_document_html(state)
+    # the substitute name is present and chip-wrapped, the real name never survives
+    assert "Richard Bradford" in html
+    assert "MICHAEL" not in html
+    assert "REYES" not in html
+    assert 'class="chip chip--anonymized"' in html
+    # all 4 positions produced a chip occurrence
+    assert html.count('data-entity="0"') == 4
+
+
+@pytest.mark.unit
+def test_render_document_html_wraps_kept_chips_dashed_amber():
+    state = json.loads(
+        (review.FIXTURES_DIR / "state_golden_mixed.json").read_text(encoding="utf-8")
+    )
+    html = review.render_document_html(state)
+    assert 'class="chip chip--kept"' in html
+    assert "CASCADE RETAIL HOLDINGS INC." in html
+
+
+@pytest.mark.unit
+def test_render_document_html_escapes_plain_text():
+    state = {
+        "final_document": "Plain <b>text</b> & more.",
+        "entities": [],
+    }
+    html = review.render_document_html(state)
+    assert "&lt;b&gt;" in html
+    assert "&amp;" in html

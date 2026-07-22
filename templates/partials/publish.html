@@ -1,0 +1,15 @@
+<div class="sidebar-section">
+  {% if view.status == "approved" %}
+    <div class="btn btn-primary" style="width:100%;pointer-events:none;opacity:0.7">Approved</div>
+    <p class="disclaimer">
+      Sign-off logged as clerk {{ view.approved_by }} · {{ view.approved_at }}<br>
+      <a href="/review/{{ view.case_id }}/approve" class="btn btn-tertiary" style="margin-top:8px">Download audit log</a>
+    </p>
+  {% else %}
+    <form hx-post="/review/{{ view.case_id }}/approve" hx-target="#review-main" hx-swap="innerHTML">
+      <input type="hidden" name="clerk" value="clerk.demo">
+      <button class="btn btn-primary" type="submit" style="width:100%">Approve and send to Registry</button>
+    </form>
+    <p class="disclaimer">AI can make mistakes. Review important information.</p>
+  {% endif %}
+</div>

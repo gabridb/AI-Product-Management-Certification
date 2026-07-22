@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Not found · Anonymizer{% endblock %}
+{% block content %}
+<div class="card" style="padding:48px;text-align:center;margin-top:48px">
+  <h1 style="margin:0 0 12px;font-size:24px">Ruling not found</h1>
+  <p style="color:var(--body)">No review artifact exists for case <strong>{{ case_id }}</strong>. It may have been removed, or the run that would have produced it never completed.</p>
+  <a href="/" class="btn btn-secondary" style="margin-top:16px">Back to queue</a>
+</div>
+{% endblock %}

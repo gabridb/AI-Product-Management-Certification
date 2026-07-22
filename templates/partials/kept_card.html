@@ -1,0 +1,12 @@
+<div class="entity-row" id="card-{{ entity._index }}">
+  <div class="mapping">
+    <span style="font-weight:600">{{ entity.entity }}</span>
+    <span class="chip chip--kept">kept visible</span>
+  </div>
+  <div class="meta">{{ entity.positions | length }} use{{ "s" if entity.positions | length != 1 else "" }} · {{ entity.detected_roles | join(", ") }}</div>
+  <div class="desc">{{ entity.justification }}</div>
+  <div class="actions">
+    {% with button_label = "Tag instead" %}{% include "partials/actions.html" %}{% endwith %}
+    <a href="#entity-{{ entity._index }}-0" class="btn btn-tertiary">Jump to →</a>
+  </div>
+</div>
