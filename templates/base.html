@@ -128,7 +128,15 @@
   .disclaimer { margin: 16px 0 0; font-size: 12px; color: var(--mute); text-align: center; }
 
   main.review-grid { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
-  aside#sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 88px; }
+  aside#sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 88px - 32px);
+    overflow-y: auto;
+  }
 
   table.metrics-legend td { padding: 2px 8px; font-size: 13px; }
 </style>
