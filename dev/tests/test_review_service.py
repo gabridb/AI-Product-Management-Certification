@@ -1,6 +1,10 @@
-"""Tests for review.py (B.13 ReviewService port) — FixtureReviewService, P1.
+"""Tests for review.py (B.13 ReviewService port).
 
-Test-first per CLAUDE.md: written before review.py exists. All L1 (`unit`), no key.
+Written test-first per CLAUDE.md, originally against P1's `FixtureReviewService`.
+Phase 2 split that class in two — a fixture-backed read half and
+`RealReviewService`, whose mutations run the deterministic document core — so the
+`service` fixture below is now the real one, and the assertions about what a
+correction does to `final_document` are no longer xfail. All L1 (`unit`), no key.
 """
 
 import json
@@ -8,6 +12,7 @@ import json
 import pytest
 
 import review
+from core.replace import entity_variant_map
 from core.schemas import validate_results_artifact
 
 
@@ -17,23 +22,25 @@ def _find(state: dict, canonical: str) -> dict:
 
 @pytest.fixture
 def service(tmp_path):
-    """A FixtureReviewService reading the real dev/fixtures/ but writing mutations
+    """A RealReviewService reading the real dev/fixtures/ but writing mutations
     to an isolated tmp_path, so tests never touch dev/review_state/."""
 
-    return review.FixtureReviewService(state_dir=tmp_path)
+    return review.RealReviewService(state_dir=tmp_path)
 
 
 def substitute_of(service, case_id: str, canonical: str) -> str:
-    """Read an entity's assigned substitute from the fixture rather than
-    hardcoding it. pick_substitute() runs off a counter shared across the whole
-    generation pass (Appendix G.3), so every assignment downstream of a change
-    to any earlier case shifts — hardcoded names have broken this suite three
-    times now (2026-07-21, 2026-07-22, 2026-07-27)."""
+    """The substitute the *fixture* assigned, read from disk rather than hardcoded.
 
-    entity = next(
-        e for e in service.load(case_id)["entities"] if e["entity"] == canonical
-    )
-    return entity["substitute"]
+    Substitutes come off one assigner shared across the whole generation pass
+    (Appendix G.3), so every assignment downstream of a change to any earlier case
+    shifts — hardcoded names have broken this suite three times (2026-07-21,
+    2026-07-22, 2026-07-27). Reads the seed fixture, not `service.load()`, so it
+    still answers "what was originally assigned" after a mutation has been
+    persisted; comparing a mutated state against itself asserts nothing.
+    """
+
+    fixture = json.loads(service._seed_path(case_id).read_text(encoding="utf-8"))
+    return next(e for e in fixture["entities"] if e["entity"] == canonical)["substitute"]
 
 
 def selection_in(service, case_id: str, needle: str) -> tuple[str, int]:
@@ -50,8 +57,15 @@ def selection_in(service, case_id: str, needle: str) -> tuple[str, int]:
 def test_load_returns_fixture_content(service):
     state = service.load("case_01_happy_path")
     assert state["case_id"] == "case_01_happy_path"
-    assert state["entities"][0]["entity"] == "MICHAEL ANTHONY REYES"
-    assert state["entities"][0]["substitute"] == "Richard Bradford"
+    entity = state["entities"][0]
+    assert entity["entity"] == "MICHAEL ANTHONY REYES"
+    assert entity["substituted"] is True
+    # a name from the approved list, isomorphic to the real one (2 first names,
+    # 1 surname) — never the real name, never an invented one
+    approved = json.loads((review.REPO_ROOT / "names.json").read_text(encoding="utf-8"))
+    tokens = entity["substitute"].split()
+    assert tokens[:2] == [t for t in tokens[:2] if t in approved["male_first_names"]]
+    assert tokens[2] in approved["surnames"]
 
 
 @pytest.mark.unit
@@ -112,7 +126,7 @@ def test_correct_role_updates_entity_and_persists(service):
     assert entity["substituted"] is True
 
     # mutation persisted: a fresh service instance pointed at the same state_dir sees it
-    reloaded = review.FixtureReviewService(state_dir=service._state_dir).load("case_06_correction")
+    reloaded = review.RealReviewService(state_dir=service._state_dir).load("case_06_correction")
     assert reloaded["entities"][0]["detected_roles"] == ["family_member"]
 
 
@@ -136,6 +150,29 @@ def test_undo_reverts_last_correction(service):
     assert entity["detected_roles"] == ["witness"]
     assert entity["clerk_action"] == "undone"
     assert entity["substitute"] == substitute_of(service, "case_06_correction", "DOROTHY MAE PRESTON")
+
+
+@pytest.mark.unit
+def test_undo_puts_the_document_back_byte_for_byte(service):
+    """Undo is only real if it reverses the *text*, not just the card.
+
+    Guards the one ordering constraint in `RealReviewService._apply`: the
+    pre-substitution document has to be recovered **before** the entity is
+    reverted, because reverting clears the very mapping that inverts it. Get the
+    order wrong and undoing case 5 leaves the substitute standing where the minor's
+    name should be — real name gone, fictitious name published, both cards
+    reporting the opposite.
+    """
+
+    before = service.load("case_05_escalation")
+    corrected = service.correct_role("case_05_escalation", "KATIA", "minor")
+    substitute = _find(corrected, "KATIA")["substitute"]
+    assert substitute in corrected["final_document"]
+
+    after = service.undo("case_05_escalation", "KATIA")
+    assert after["final_document"] == before["final_document"]
+    assert substitute not in after["final_document"]
+    assert _find(after, "KATIA")["positions"] == _find(before, "KATIA")["positions"]
 
 
 @pytest.mark.unit
@@ -221,41 +258,75 @@ def test_mutations_leave_the_state_b7_valid(service):
 
 # ── Phase 2 acceptance criteria ─────────────────────────────────────────────
 #
-# These two are xfail(strict=True), not skips: they encode the gap the
-# 2026-07-27 code review found in P1's deliberately view-level correct_role,
-# which can change an entity's verdict but cannot change the document. P2's
-# rules -> substitutes -> replace chain closes both by construction, and strict
-# xfail turns each into a *failure* the moment it starts passing, so the marker
-# cannot outlive the fix. Do not "fix" these by patching the view layer.
+# Written as xfail(strict=True) by the 2026-07-27 pre-Phase-2 code review, which
+# found that P1's deliberately view-level correct_role could change an entity's
+# verdict but not the document: resolving case 5's escalation moved the card to
+# "Kept visible" while KATIA — a minor — stayed named in final_document. Markers
+# removed 2026-07-27 when P2's rules -> substitutes -> replace chain closed both,
+# through the engine and not through the view layer.
 
 
 @pytest.mark.unit
-@pytest.mark.xfail(
-    strict=True,
-    reason="P2: correct_role must assign a substitute and re-run replacement "
-    "document-wide. Today an entity with substitute=None can never become "
-    "substituted, so resolving this escalation publishes a minor's real name.",
-)
 def test_resolving_an_escalation_anonymizes_the_name(service):
     state = service.correct_role("case_05_escalation", "KATIA", "minor")
     entity = _find(state, "KATIA")
     assert entity["substituted"] is True
     assert entity["substitute"]
     assert "KATIA" not in state["final_document"]
+    # every one of the 20 mentions, not just the first
+    assert len(entity["positions"]) == 20
+    assert all(
+        state["final_document"].startswith(entity["substitute"], position)
+        for position in entity["positions"]
+    )
+    assert validate_results_artifact(state) == []
 
 
 @pytest.mark.unit
-@pytest.mark.xfail(
-    strict=True,
-    reason="P2: releasing a substitute must restore the real name in the "
-    "document. Today the card flips to 'kept visible' showing the real name "
-    "while final_document still carries the substitute.",
-)
 def test_untagging_a_substituted_entity_restores_the_real_name(service):
     substitute = substitute_of(service, "case_01_happy_path", "MICHAEL ANTHONY REYES")
     state = service.correct_role("case_01_happy_path", "MICHAEL ANTHONY REYES", "judge")
     assert "MICHAEL ANTHONY REYES" in state["final_document"]
     assert substitute not in state["final_document"]
+    assert _find(state, "MICHAEL ANTHONY REYES")["substituted"] is False
+    assert validate_results_artifact(state) == []
+
+
+@pytest.mark.unit
+def test_releasing_a_substitute_restores_every_variant_not_just_the_canonical(service):
+    """The reason substitutes are isomorphic. A two-token substitute collapsed
+    "MICHAEL ANTHONY REYES" and "MICHAEL REYES" onto one string, so inverting it
+    could only guess which stood where — and would have rewritten the shorter
+    mention as the full canonical."""
+
+    original = service.load("case_01_happy_path")
+    state = service.correct_role("case_01_happy_path", "MICHAEL ANTHONY REYES", "judge")
+    for variant in _find(original, "MICHAEL ANTHONY REYES")["variants"]:
+        assert variant in state["final_document"]
+
+
+@pytest.mark.unit
+def test_correcting_one_role_touches_no_other_entity(service):
+    """The phase's exit criterion in one assertion: strike the corrected entity's
+    forms out of both documents and the remainder is character-identical."""
+
+    before = service.load("case_06_correction")
+    after = service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "lawyer")
+
+    entity_before = _find(before, "DOROTHY MAE PRESTON")
+    mapping = entity_variant_map(entity_before)
+    forms = [*mapping.keys(), *mapping.values()]
+    assert _blank_out(before["final_document"], forms) == _blank_out(after["final_document"], forms)
+
+    untouched = _find(after, "HELEN BRENNAN")
+    assert untouched["substitute"] == _find(before, "HELEN BRENNAN")["substitute"]
+    assert untouched["substituted"] is True
+
+
+def _blank_out(text: str, forms: list[str]) -> str:
+    for form in sorted({f for f in forms if f}, key=len, reverse=True):
+        text = text.replace(form, "\0")
+    return text
 
 
 @pytest.mark.unit
@@ -280,7 +351,9 @@ def test_present_parses_case_bar_fields(service):
     view = review.present(state)
     assert view["court"] == "IN THE SUPERIOR COURT OF THE STATE"
     assert view["case_number"] == "24-CV-01187"
-    assert view["title"] == "STATE v. Richard Bradford"
+    assert view["title"] == "STATE v. " + substitute_of(
+        service, "case_01_happy_path", "MICHAEL ANTHONY REYES"
+    )
     assert view["type_label"] == "Happy path"
     assert view["status_label"] == "To do"
 
@@ -327,7 +400,7 @@ def test_render_document_html_wraps_substitute_chips():
     )
     html = review.render_document_html(state)
     # the substitute name is present and chip-wrapped, the real name never survives
-    assert "Richard Bradford" in html
+    assert state["entities"][0]["substitute"] in html
     assert "MICHAEL" not in html
     assert "REYES" not in html
     assert 'class="chip chip--anonymized"' in html

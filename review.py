@@ -1,12 +1,21 @@
-"""B.13 ReviewService port (plan v1.7, Phase 1).
+"""B.13 ReviewService port (plan v1.7, Phases 1–2).
 
-`FixtureReviewService` is the P1 implementation: it loads the B.7-shaped JSON in
-`dev/fixtures/`, mutates a per-case copy, and persists mutations to `dev/review_state/`
-(gitignored) so the checked-in fixtures under `dev/fixtures/` are never overwritten by a
-running app. Every mutation is view-level: `correct_role` flips the entity's role and
-re-derives whether it should render as substituted, but does not re-run the real
-substitute assigner or replacement engine (core/pipeline.py) — that arrives in P2.
-`RealReviewService` (P2/P3) replaces this behind the same B.13 contract.
+Two implementations behind one contract, split the way the plan builds backwards:
+
+* `FixtureReviewService` — the **read** half. Loads the B.7-shaped JSON in
+  `dev/fixtures/` and persists per-case mutations to `dev/review_state/` (gitignored)
+  so the checked-in fixtures are never overwritten by a running app. `load`/`process`
+  still come from fixtures after Phase 2; the live pipeline replaces them in P3. It
+  leaves the four mutations abstract, so it cannot be instantiated on its own.
+* `RealReviewService` (P2.5) — the **mutation** half, for real. `correct_role` runs
+  `dominant_role` -> `should_substitute` -> assign-or-release -> **replacement engine
+  over the whole document**, so correcting one role flips every mention of that name
+  and touches nothing else. `undo` reverses one entity through the same path.
+
+Phase 1's view-level mutations are gone. They could change an entity's verdict but
+not the document, which meant resolving case 5's escalation left a minor's real name
+in `final_document` while the card read "Kept visible" — the two `xfail(strict=True)`
+acceptance tests the pre-Phase-2 code review left behind (dev/tests/test_review_service.py).
 
 Also holds the presentation helpers used by app.py/templates: `present()` derives the
 case-bar and sidebar view from a raw B.7 state, and `render_document_html()` renders the
@@ -23,17 +32,20 @@ from pathlib import Path
 
 from markupsafe import Markup, escape
 
+from core.replace import (
+    apply_replacements,
+    build_mapping,
+    entity_forms,
+    find_entity_positions,
+    restore_original,
+)
+from core.rules import dominant_role, should_substitute
 from core.schemas import PRECEDENCE, ReviewService
+from core.substitutes import IndeterminateGender, ListExhausted, SubstituteAssigner, load_names
 
 REPO_ROOT = Path(__file__).resolve().parent
 FIXTURES_DIR = REPO_ROOT / "dev" / "fixtures"
 STATE_DIR = REPO_ROOT / "dev" / "review_state"
-
-# PRECEDENCE roles at/after this index sit below the BOUNDARY (core/schemas.py) and are
-# preserved rather than substituted. Duplicated here only as an index check for
-# view-level chip styling — the real policy engine (dominant_role/should_substitute) is
-# core/rules.py, a P2 deliverable this module deliberately does not depend on yet.
-BOUNDARY_INDEX = PRECEDENCE.index("expert_witness")
 
 ESCALATION_COLORS = {
     "low_confidence": "red",
@@ -62,12 +74,6 @@ STATUS_LABELS = {"processing": "In progress", "in_review": "To do", "approved": 
 
 class EntityNotFound(KeyError):
     """Raised when correct_role/undo is asked for a canonical name not in the case."""
-
-
-def must_substitute(role: str) -> bool:
-    """True if `role` sits above the BOUNDARY (must-anonymize side)."""
-
-    return PRECEDENCE.index(role) < BOUNDARY_INDEX
 
 
 def list_case_ids() -> list[str]:
@@ -111,8 +117,83 @@ def _find_entity(state: dict, canonical: str) -> dict:
     raise EntityNotFound(canonical)
 
 
+def _escalate(entity: dict, category: str, reason: str) -> None:
+    entity["escalated"] = True
+    entity["escalation"] = {"category": category, "reason": reason}
+    entity["substituted"] = False
+
+
+def rebuild_state(state: dict, original_document: str | None = None) -> dict:
+    """Re-derives the whole document from the entity list. Mutates `state` in place.
+
+    This is P2's core composition (plan P2.5): policy -> assignment -> replacement,
+    over every entity at once rather than the one the clerk touched. Doing the
+    whole document is not overkill — it is the only way the "correct one role, all
+    five mentions flip" exit criterion can hold without the caller tracking which
+    spans belong to whom.
+
+    `original_document` is the pre-substitution text. Callers that have already
+    mutated the entity list **must** pass it, computed with `restore_original`
+    *before* the mutation: releasing a substitution clears the entity's mapping, so
+    a restore attempted afterwards would find nothing to undo and leave the
+    substitute standing in the text. It is derived here only when the state is
+    still self-consistent (the fixture generators' case).
+
+    Substitution rule, in one place so the pipeline (P3) and the service agree:
+    an entity is substituted iff it has a known dominant role, that role sits above
+    the BOUNDARY, **and** it is not escalated. The escalation clause is what keeps
+    case 5 honest — an entity waiting on a human is not quietly anonymized on a
+    provisional role, and it is also why applying this function to an untouched
+    fixture is a no-op.
+    """
+
+    entities = state.get("entities") or []
+    document = state.get("final_document") or ""
+    if original_document is None:
+        original_document = restore_original(document, entities)
+
+    assigner = SubstituteAssigner(
+        load_names(), used=[e.get("substitute") for e in entities if e.get("substitute")]
+    )
+
+    for entity in entities:
+        role = dominant_role(entity.get("detected_roles") or [])
+        wants = role is not None and should_substitute(role) and not entity.get("escalated")
+        if wants and not entity.get("substitute"):
+            try:
+                entity["substitute"] = assigner.assign(
+                    gender=entity.get("gender") or "", structure=entity.get("structure") or {}
+                )
+            except ListExhausted:
+                _escalate(entity, "exhausted_list", "names.json substitute list exhausted for this document")
+                wants = False
+            except IndeterminateGender:
+                _escalate(entity, "indeterminate_gender", f"gender {entity.get('gender')!r} gives no first-name pool to draw from")
+                wants = False
+            except ValueError:
+                # A natural person the classifier gave no name components at all
+                # ({0 first names, 0 surnames}). B.5 has no "unsubstitutable shape"
+                # category and is a closed enum; `low_confidence` is the honest
+                # nearest — the structured output is not trustworthy enough to act on.
+                _escalate(entity, "low_confidence", "reported name structure has no first names and no surnames to mirror")
+                wants = False
+        # A released substitute is not returned to the pool: the name stays reserved
+        # to this entity, so re-tagging it back restores the same substitute instead
+        # of burning a second one.
+        entity["substituted"] = bool(wants and entity.get("substitute"))
+
+    state["final_document"] = apply_replacements(original_document, build_mapping(entities))
+    for entity in entities:
+        entity["positions"] = find_entity_positions(state["final_document"], entity_forms(entity))
+    _sync_root_escalations(state)
+    return state
+
+
 class FixtureReviewService(ReviewService):
-    """P1 implementation of B.13, backed by dev/fixtures/ + dev/review_state/."""
+    """The read half of B.13: dev/fixtures/ + dev/review_state/ persistence.
+
+    Abstract on its own — the four mutations arrive with `RealReviewService` (P2.5).
+    """
 
     def __init__(self, fixtures_dir: Path = FIXTURES_DIR, state_dir: Path = STATE_DIR):
         self._fixtures_dir = fixtures_dir
@@ -158,43 +239,108 @@ class FixtureReviewService(ReviewService):
             "pipeline in mock mode from Phase 3 onward"
         )
 
+
+# Fields `undo` restores. Held in a sidecar file, not on the entity: an `_prev` key
+# inside the entity is not a B.7 field and survived validation only because unknown
+# keys are tolerated — flagged as contract drift by the 2026-07-27 review, and closed
+# here now that the mutation half is being rewritten anyway.
+UNDO_FIELDS = ("detected_roles", "substitute", "substituted", "escalated", "escalation", "clerk_action")
+
+
+class RealReviewService(FixtureReviewService):
+    """P2.5 — the mutation half, running on the deterministic document core."""
+
+    def _undo_path(self, case_id: str) -> Path:
+        return self._state_dir / f"{case_id}.undo.json"
+
+    def _read_undo(self, case_id: str) -> list[dict]:
+        path = self._undo_path(case_id)
+        if not path.exists():
+            return []
+        # Same freshness rule as _read: history taken against a fixture that has
+        # since been regenerated would restore fields that no longer describe
+        # anything in the document.
+        seed = self._seed_path(case_id)
+        if seed.exists() and path.stat().st_mtime < seed.stat().st_mtime:
+            return []
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def _write_undo(self, case_id: str, stack: list[dict]) -> None:
+        self._state_dir.mkdir(parents=True, exist_ok=True)
+        self._undo_path(case_id).write_text(
+            json.dumps(stack, sort_keys=True, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    def _push_undo(self, case_id: str, canonical: str, entity: dict) -> None:
+        stack = self._read_undo(case_id)
+        stack.append(
+            {
+                "canonical": canonical,
+                "fields": {field: entity.get(field) for field in UNDO_FIELDS},
+            }
+        )
+        self._write_undo(case_id, stack)
+
+    def _pop_undo(self, case_id: str, canonical: str) -> dict | None:
+        stack = self._read_undo(case_id)
+        for index in range(len(stack) - 1, -1, -1):
+            if stack[index]["canonical"] == canonical:
+                snapshot = stack.pop(index)
+                self._write_undo(case_id, stack)
+                return snapshot["fields"]
+        return None
+
+    def _apply(self, case_id: str, mutate) -> dict:
+        """Read -> capture the pre-substitution document -> mutate -> rebuild -> persist.
+
+        The order is load-bearing: `restore_original` reads each entity's *current*
+        substitution to invert it, so it has to run before `mutate` touches them.
+        """
+
+        state = self._read(case_id)
+        original = restore_original(state.get("final_document") or "", state.get("entities") or [])
+        mutate(state)
+        rebuild_state(state, original)
+        self._write(case_id, state)
+        return state
+
     def correct_role(self, case_id: str, canonical: str, new_role: str) -> dict:
         if new_role not in PRECEDENCE:
             raise ValueError(f"unknown role {new_role!r}, not in PRECEDENCE")
-        state = self._read(case_id)
-        entity = _find_entity(state, canonical)
-        entity["_prev"] = {
-            "detected_roles": list(entity["detected_roles"]),
-            "substituted": entity["substituted"],
-            "escalated": entity["escalated"],
-            "escalation": entity["escalation"],
-        }
-        entity["detected_roles"] = [new_role]
-        entity["clerk_action"] = "corrected"
-        entity["substituted"] = must_substitute(new_role) and entity.get("substitute") is not None
-        # A clerk's role correction resolves any pending escalation on this entity —
-        # a human decided, so nothing is left pending (view-level; P2 keeps this rule).
-        entity["escalated"] = False
-        entity["escalation"] = None
-        _sync_root_escalations(state)
-        self._write(case_id, state)
-        return state
+
+        def mutate(state: dict) -> None:
+            entity = _find_entity(state, canonical)
+            self._push_undo(case_id, canonical, entity)
+            entity["detected_roles"] = [new_role]
+            entity["clerk_action"] = "corrected"
+            # A clerk's role correction resolves any pending escalation on this
+            # entity — a human decided, so nothing is left pending.
+            entity["escalated"] = False
+            entity["escalation"] = None
+
+        # _find_entity has to raise before anything is written, so probe first.
+        _find_entity(self._read(case_id), canonical)
+        return self._apply(case_id, mutate)
 
     def undo(self, case_id: str, canonical: str) -> dict:
-        state = self._read(case_id)
-        entity = _find_entity(state, canonical)
-        prev = entity.pop("_prev", None)
-        if prev is not None:
-            entity["detected_roles"] = prev["detected_roles"]
-            entity["substituted"] = prev["substituted"]
-            entity["escalated"] = prev["escalated"]
-            entity["escalation"] = prev["escalation"]
-        entity["clerk_action"] = "undone"
-        _sync_root_escalations(state)
-        self._write(case_id, state)
-        return state
+        def mutate(state: dict) -> None:
+            entity = _find_entity(state, canonical)
+            previous = self._pop_undo(case_id, canonical)
+            if previous is not None:
+                entity.update(previous)
+            entity["clerk_action"] = "undone"
+
+        _find_entity(self._read(case_id), canonical)
+        return self._apply(case_id, mutate)
 
     def add_entity(self, case_id: str, text: str, positions: list[int]) -> dict:
+        """Enqueues the clerk's selection as an unclassified entity.
+
+        No rebuild: an entity with no role changes no substitution, and the offsets
+        come from the browser's selection math over the rendered document — they are
+        more precise than re-searching for the text would be.
+        """
+
         state = self._read(case_id)
         state.setdefault("entities", []).append(
             {
@@ -282,31 +428,6 @@ def present(state: dict) -> dict:
     }
 
 
-def _substitute_variant_guesses(entity: dict) -> list[str]:
-    """Guesses the substitute's surface forms by mirroring the shape of each real
-    variant (title+surname, bare surname, full form) onto the substitute's own
-    first/last words — the same positional component-swap rule core/substitutes.py
-    will implement for real in P2.3, applied here only to find chip boundaries."""
-
-    substitute = entity.get("substitute")
-    if not substitute:
-        return []
-    words = substitute.split()
-    last = words[-1]
-    guesses = {substitute}
-    title = entity.get("title")
-    real_forms = [entity.get("entity", ""), *entity.get("variants", [])]
-    for form in real_forms:
-        form_words = form.split()
-        if not form_words:
-            continue
-        if title and form_words[0].rstrip(".") == title.rstrip("."):
-            guesses.add(f"{title} {last}".strip())
-        elif len(form_words) == 1:
-            guesses.add(last)
-    return sorted(guesses, key=len, reverse=True)
-
-
 def _resolve_span_end(document: str, position: int, candidates: list[str]) -> int:
     for candidate in candidates:
         end = position + len(candidate)
@@ -328,19 +449,21 @@ def _entity_spans(state: dict) -> list[dict]:
         bucket = _entity_bucket(entity)
         if bucket == "anonymized":
             css = "chip--anonymized"
-            candidates = _substitute_variant_guesses(entity)
         elif bucket == "escalated":
             category = (entity.get("escalation") or {}).get("category")
             color = ESCALATION_COLORS.get(category, "gray")
             css = f"chip--escalated chip--{color}"
-            candidates = [entity.get("entity", ""), *entity.get("variants", [])]
         elif bucket == "pending":
             css = "chip--pending"
-            candidates = [entity.get("entity", ""), *entity.get("variants", [])]
         else:
             css = "chip--kept"
-            candidates = [entity.get("entity", ""), *entity.get("variants", [])]
-        candidates = sorted({c for c in candidates if c}, key=len, reverse=True)
+        # The exact surface forms the entity wears in final_document — substitute
+        # forms when substituted, real ones otherwise. Until P2 these were guessed
+        # from the substitute's first/last words, because B.7 stores only a start
+        # offset per mention and the P0 generator's heuristic was not isomorphic to
+        # anything core/ could recompute. core/substitutes.py now derives them, so
+        # the chip end is read, not inferred.
+        candidates = entity_forms(entity)
         for occurrence, position in enumerate(entity.get("positions", [])):
             end = _resolve_span_end(document, position, candidates)
             spans.append(

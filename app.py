@@ -24,7 +24,9 @@ STATUS_GROUPS = {"processing": "In progress", "in_review": "To do", "approved": 
 
 def create_app(service: review.ReviewService | None = None) -> Flask:
     flask_app = Flask(__name__)
-    flask_app.config["REVIEW_SERVICE"] = service or review.FixtureReviewService()
+    # RealReviewService from Phase 2: load/process still come from dev/fixtures/,
+    # but every mutation runs the deterministic document core (plan P2.5).
+    flask_app.config["REVIEW_SERVICE"] = service or review.RealReviewService()
 
     def get_service() -> review.ReviewService:
         return flask_app.config["REVIEW_SERVICE"]

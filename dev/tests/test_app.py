@@ -2,7 +2,7 @@
 
 Test-first per CLAUDE.md: written before app.py exists. Marker `ui`, no key needed.
 Every test builds its own app via app.create_app(service) pointed at an isolated
-FixtureReviewService (tmp_path state dir) so tests never touch dev/review_state/.
+RealReviewService (tmp_path state dir) so tests never touch dev/review_state/.
 """
 
 import csv
@@ -17,7 +17,7 @@ import review
 
 @pytest.fixture
 def service(tmp_path):
-    return review.FixtureReviewService(state_dir=tmp_path)
+    return review.RealReviewService(state_dir=tmp_path)
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def test_queue_page_returns_200_and_lists_cases(client, service):
     assert response.status_code == 200
     body = response.get_data(as_text=True)
     for case_id in review.list_case_ids():
-        # via `service`, not a bare FixtureReviewService(): the default one reads
+        # via `service`, not a bare RealReviewService(): the default one reads
         # the real dev/review_state/, so running the app locally could change what
         # this test compares against (2026-07-27 code review).
         view = review.present(service.load(case_id))
@@ -89,6 +89,43 @@ def test_correction_on_five_mention_fixture_updates_all_five_chips(client):
     body = response.get_data(as_text=True)
     for occurrence in range(5):
         assert f'id="entity-0-{occurrence}"' in body
+
+
+@pytest.mark.ui
+def test_correction_through_the_ui_flips_the_document_and_nothing_else(client, service):
+    """Phase 2's exit criterion, driven through the HTTP path rather than the
+    service: correct one role and every mention of that name flips document-wide,
+    with the rest of the text character-identical.
+
+    Case 6's witness is re-tagged as `lawyer` — the one correction that crosses the
+    BOUNDARY, so her real name comes back at all five mentions. Blanking her forms
+    out of both documents must leave the same string; anything else means the
+    replacement engine reached past the entity it was asked about.
+    """
+
+    from core.replace import entity_variant_map
+
+    before = service.load("case_06_correction")
+    entity = next(e for e in before["entities"] if e["entity"] == "DOROTHY MAE PRESTON")
+    mapping = entity_variant_map(entity)
+
+    response = client.post(
+        "/review/case_06_correction/correct_role",
+        data={"canonical": "DOROTHY MAE PRESTON", "role": "lawyer"},
+    )
+    assert response.status_code == 200
+    after = service.load("case_06_correction")
+
+    assert entity["substitute"] not in after["final_document"]
+    assert after["final_document"].count("DOROTHY MAE PRESTON") == 1
+    assert len(next(e for e in after["entities"] if e["entity"] == "DOROTHY MAE PRESTON")["positions"]) == 5
+
+    def blank(text: str) -> str:
+        for form in sorted({*mapping, *mapping.values()}, key=len, reverse=True):
+            text = text.replace(form, "\0")
+        return text
+
+    assert blank(before["final_document"]) == blank(after["final_document"])
 
 
 @pytest.mark.ui

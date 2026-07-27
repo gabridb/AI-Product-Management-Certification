@@ -1,0 +1,5 @@
+#!/bin/sh
+# Start the review app on http://127.0.0.1:5000 using the project venv.
+# Git Bash / POSIX twin of run.cmd. Extra arguments are passed to app.py.
+here=$(dirname "$0")
+exec "$here/.venv/Scripts/python.exe" "$here/app.py" "$@"
