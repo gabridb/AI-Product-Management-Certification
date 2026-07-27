@@ -50,13 +50,13 @@ anonymizer/
 │                     #   entity_card.html, kept_card.html, escalations.html, actions.html,
 │                     #   publish.html, metrics.html, add_missed.html
 ├── static/htmx.min.js   # vendored — the app runs offline in Part I [DEFAULT]
-├── names.json        # controlled substitute list + reserved_ranges        [CONFIRM contents]
+├── names.json        # controlled substitute list                          [CONFIRM contents]
 ├── learning.json     # depersonalized correction patterns (single bucket)
 ├── core/              # deterministic document core — no agents, no UI, no LLM calls
 │   ├── schemas.py      # dataclasses + JSON Schemas for ALL Appendix B contracts (answer keys, B.7 artifacts/fixtures, …)
 │   ├── rules.py         # PRECEDENCE · BOUNDARY · dominant_role · should_substitute   (Appendix A, verbatim)
 │   ├── substitutes.py   # names.json loading · assign() · isomorphic variant generation · ListExhausted
-│   ├── replace.py       # replacement engine (desc-length sort) · PATTERNS · next_reserved
+│   ├── replace.py       # replacement engine (desc-length sort)
 │   ├── registry.py      # DocumentRegistry · TRACE · COST_TRACE event structures
 │   ├── pipeline.py      # process(text, agent1, agent2) — the per-document orchestrator · results-artifact writer
 │   └── learning.py      # register_correction · assert_pattern_clean · few-shot injection (deterministic plumbing; calls PatternGenerator in ai/)
@@ -148,7 +148,7 @@ All JSON written to disk uses `json.dumps(..., sort_keys=True, ensure_ascii=Fals
 
   The `expected_behavior` field is a plan extension on top of the design's minimum format: it lets us evaluate not only *what* the agent decided but *how* (case 3 requires zero tool calls; case 6 requires escalation). **Pinned semantics:** `expected_tool_calls` is the **exact set** of tool names that must appear (order and repeat counts ignored; `[]` means **no tool call is allowed**); `escalations` is an exact count. The three grammar fields exist so that `MockAgent2` **reads** attributes instead of inferring them — unisex names make inference underdetermined. **Only names are labeled**, not identifiers (§10 of the design: the prototype evaluates the agent only). Full field-by-field spec: Appendix B.6.
 
-  Documents in English (Phase 5 of the design). **Authorship split:** the implementer drafts each `document.txt` from the canonical case table (Appendix C); **Gabriel hand-writes and signs off every `answer_key.json`** — a key is never labeled by the model lineage that will later be evaluated. **Identifier convention [RESOLVED 2026-07-19, was `[CONFIRM]`]:** US-style formats, for the American instructors — `PATTERNS`, `reserved_ranges` and the case documents all share this one convention (Appendix A.6 of the PRD), so P2.2 stays testable.
+  Documents in English (Phase 5 of the design). **Authorship split:** the implementer drafts each `document.txt` from the canonical case table (Appendix C); **Gabriel hand-writes and signs off every `answer_key.json`** — a key is never labeled by the model lineage that will later be evaluated. **Identifier convention [RESOLVED 2026-07-19, was `[CONFIRM]`, superseded 2026-07-26]:** US-style formats, for the American instructors, still govern names and synthetic case content generally (Appendix A.6 of the PRD). The convention's original purpose — keeping `PATTERNS`/`reserved_ranges` and the case documents' national-ID/phone/plate formats aligned — is now moot: identifier anonymization (design phase 7) was dropped from scope entirely, see CLAUDE.md.
 
 - **The UI state catalog** — the enumerated list of every screen state the frontend must render. Pinned catalog (extend only with reason):
   1. **Queue** — all cases · filtered · empty-after-filter. The Queue screen of the mockup is repurposed as a **browser of the 7 cases** with live status (to do / in progress / done, from review state); multi-clerk assignment and the Published tab are out of scope.
@@ -167,7 +167,7 @@ All JSON written to disk uses `json.dumps(..., sort_keys=True, ensure_ascii=Fals
   - Entity chips display the **fictitious substitute** ("MARGARET SULLIVAN"), not a `NOMBRE n` label — §5.1 of the design chose fictitious names explicitly; the mockup's chip *styling* stays.
   - Confidence renders as a **high/low badge**, never a percentage — design v2.5; the mockup's "98 %" is out.
   - The mockup's **"Detected metadata" card is dropped** — no metadata extractor exists in this scope **[CONFIRM]**.
-- `names.json`: ~15 female first names, ~15 male, ~25 surnames, hand-curated; reserved identifier ranges documented inside the JSON (shape: B.10). **`dev/runs.csv` empty with header** (commit, date, prompt_version, leak_role_dep, leak_rest, over_role_dep, over_rest, autonomous_resolution, tokens_per_document).
+- `names.json`: ~15 female first names, ~15 male, ~25 surnames, hand-curated (shape: B.10). **`dev/runs.csv` empty with header** (commit, date, prompt_version, leak_role_dep, leak_rest, over_role_dep, over_rest, autonomous_resolution, tokens_per_document).
 
 ### Exit criterion
 
@@ -209,11 +209,9 @@ Full click-through of the **entire state catalog** via the dev switcher, `ui` te
 
 Already written — the full module is Appendix A; here we only add tests: `dominant_role(["accused","lawyer"]) == "accused"`, `should_substitute("expert_witness") is False`, unknown role returns `None` (which triggers escalation). Half an hour.
 
-### 2.2 Identifiers by regex
+**[DROPPED 2026-07-26]** This subsection originally covered `PATTERNS` + `next_reserved(type)`, the deterministic regex layer over other personal identifiers (SSN, phone, plate) — design phase 7. Cut from scope entirely: this exercise anonymizes names only, keeping the build focused on the AI-agent decision. See CLAUDE.md and PRD Annex A.6. (Subsections below are renumbered to close the gap.)
 
-`PATTERNS` + `next_reserved(type)` with counter per type and per document. Tests — cover both readings of the old ambiguous wording: three instances of the **same** identifier type produce three distinct reserved-range values with format intact; two **different** types advance independent counters; counters reset per document. Regexes and range values follow the identifier convention fixed in P0 (US-style, resolved).
-
-### 2.3 Substitute assigner (the heavy piece of the phase)
+### 2.2 Substitute assigner (the heavy piece of the phase)
 
 - `assign(entity) → substitute`: deterministic by order of appearance, full isomorphism (gender, number of first names / surnames, "married-name" ending).
 - **Substitute variant generation** — a detail the design takes for granted but that must be resolved: if the agent returns `variants: ["ELIZABETH CARTER", "Mrs. Carter"]`, the assigner must produce the isomorphic variants of the substitute (`"MARGARET SULLIVAN"`, `"Mrs. Sullivan"`). Rule: positionally map first-name→first-name and surname→surname from real to substitute, and reconstruct each variant by swapping those components. Titles ("Mrs.", "Mr.") copy across as-is.
@@ -221,7 +219,7 @@ Already written — the full module is Appendix A; here we only add tests: `domi
 
 Unit tests covering the isomorphism logic directly, no dedicated eval case needed (the original concordance case was dropped in the v1.7 reduction, see Appendix C): isomorphism with married surname; title ("Mrs.") preserved in the substitute.
 
-### 2.4 Replacement engine
+### 2.3 Replacement engine
 
 String replacement over the `real_variant → substitute_variant` map. Two known traps:
 
@@ -230,12 +228,12 @@ String replacement over the `real_variant → substitute_variant` map. Two known
 
 Test: document with case 1's 3 variants → all 4 mentions substituted, no other word touched (diff of the rest of the text is empty).
 
-### 2.5 Document registry and trace
+### 2.4 Document registry and trace
 
 - `DocumentRegistry`: dict `canonical_entity → {substitute, role, justification, confidence, variants}` with `lookup(name)` tolerant to variants (normalized per §T.6).
 - `TRACE` and `COST_TRACE` as structures (event lists) the templates from P1 already render.
 
-### 2.6 `RealReviewService` — mutation half
+### 2.5 `RealReviewService` — mutation half
 
 `correct_role` = `dominant_role` → `should_substitute` → (assign or release substitute) → **re-run the replacement engine over the whole document** → update state + chips; `undo` reverses one entity through the same path; `add_entity` enqueues the selected text as an `Entity` (classification arrives with P3's mocks / Part II's models); `approve` finalizes the B.7 file and the audit log. `load`/`process` still delegate to fixtures — that is the point of building backwards.
 
@@ -253,7 +251,7 @@ Unit checklist §T.3 green over rules, regex, assigner (incl. isomorphic variant
 
 - **`MockAgent1` / `MockAgent2`, derived from the answer keys** (the mock *is* the spec, so it can't drift): `MockAgent1` returns the entities and variants declared in the key; `MockAgent2` returns the expected classification per entity, **reading** `role`, `gender`, `structure`, `title` from the key, with `confidence: "high"` — and, for cases whose `expected_behavior` lists tool calls or escalation, the matching trace. Case 6's mock returns `confidence: "low"` so the escalation branch runs without an LLM.
 - **Entity assembly**: `report_names` payload (B.2) → deduplicated `Entity` list (B.1), normalized (`casefold()` + NFD accent-strip, §T.6). Built on hand-written payloads; meets real output in P5.
-- **The per-entity orchestrator in `core/pipeline.py`**: classification → `dominant_role` → escalation triggers → `should_substitute` → assigner → registry → replacement engine → identifier regex → **results artifact (B.7)**. `RealReviewService.process` runs it; the UI renders its output through the exact templates P1 built — if anything looks different from the fixture-rendered version, the pipeline (not the UI) is wrong.
+- **The per-entity orchestrator in `core/pipeline.py`**: classification → `dominant_role` → escalation triggers → `should_substitute` → assigner → registry → replacement engine → **results artifact (B.7)**. `RealReviewService.process` runs it; the UI renders its output through the exact templates P1 built — if anything looks different from the fixture-rendered version, the pipeline (not the UI) is wrong.
 - **Startup mode switch** (same style later selects `StubPatternGenerator` vs `ClaudePatternGenerator`):
 
 ```python
@@ -446,7 +444,6 @@ Every `llm` test also carries `@pytest.mark.skipif(not os.environ.get("ANTHROPIC
 
 **frontend (`ui`)** — every fixture's review page returns 200 with its expected element ids · each htmx action on the golden fixture returns the expected fragment · correction on a 5-mention fixture updates all 5 chips (view-level in P1; through the real engine from P2) · escalation triad renders three distinct colors per §2 · metrics SVG renders from a sample `dev/runs.csv` (empty and populated) · queue statuses reflect review-state files.
 **core/rules.py** — precedence winner (`["accused","lawyer"] → "accused"`) · boundary exact (`expert_witness → False`, `conservator → True`) · unknown-only roles → `None`.
-**core/replace.py / PATTERNS** — three instances of the **same** identifier type → three distinct reserved values, format intact · two different types → independent counters · counters reset per document.
 **core/substitutes.py** — isomorphism (gender, first-name/surname counts, married-name ending: the *Elizabeth Carter Bennett → Margaret Sullivan Bradford* shape) · variant derivation by positional component swap, title copied verbatim ("Mrs. Carter" → "Mrs. Sullivan") · deterministic by order of appearance (same input twice → same assignments) · exhausted list raises `ListExhausted`.
 **core/replace.py engine** — descending-length ordering ("ELIZABETH CARTER" before "Carter") · exact case/accent match, no fuzzy · full-document diff: after replacing case 1's variants, **every non-entity character is unchanged**.
 **core/registry.py** — `lookup` tolerant to variants (normalized) · `TRACE` / `COST_TRACE` append and serialize.
@@ -499,7 +496,7 @@ Aggregate over cases × runs, split by `role_dependent`, and always report **raw
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Partial replacements break long variants | Corrupted document | Sort by descending length (P2.4) + diff test |
+| Partial replacements break long variants | Corrupted document | Sort by descending length (P2.3) + diff test |
 | Agent 2's loop doesn't converge | Cost and latency | `MAX_TURNS=5` → `max_turns` escalation (P4.4) |
 | Invalid structured output | Crash or corrupt data | Forced tool + deterministic validator + 1 retry + escalation (P4.4) |
 | Correction pattern contains personal data | Leak — the worst possible failure | Minimum-context generation + `assert_pattern_clean` runtime gate and unit test (§T.8) + manual review of the first real patterns (P7) |
@@ -629,7 +626,7 @@ Example: Phase 0. Normative fields:
 | `expected_behavior.expected_tool_calls` | exact **set** of tool names (order/counts ignored; `[]` = none allowed) |
 | `expected_behavior.escalations` | exact `int` count |
 
-Only names are labeled; identifiers are out of evaluation scope. Schema enforced by `dev/tests/test_answer_keys.py` (tier L0). Keys are hand-labeled by Gabriel (P0).
+Only names are labeled; other identifier types (SSN, phone, plate) are out of scope for this project entirely, not just out of evaluation [dropped 2026-07-26, see CLAUDE.md]. Schema enforced by `dev/tests/test_answer_keys.py` (tier L0). Keys are hand-labeled by Gabriel (P0).
 
 ### B.7 Results artifact ≡ review state ≡ UI fixture (per document, per run)
 
@@ -672,11 +669,10 @@ Produced by `PatternGenerator.generate(paragraph, wrong_role, correct_role) → 
 ### B.10 `names.json`
 
 ```json
-{ "female_first_names": ["…~15…"], "male_first_names": ["…~15…"], "surnames": ["…~25…"],
-  "reserved_ranges": { "<id_type>": { "format": "regex-compatible template", "start": "…", "end": "…" } } }
+{ "female_first_names": ["…~15…"], "male_first_names": ["…~15…"], "surnames": ["…~25…"] }
 ```
 
-Contents are hand-curated **[CONFIRM — Gabriel supplies the lists and range values]**.
+Contents are hand-curated **[CONFIRM — Gabriel supplies the lists]**. (`reserved_ranges` dropped 2026-07-26 along with identifier anonymization — see CLAUDE.md.)
 
 ### B.11 `dev/prices.json` and `call_with_cost`
 
@@ -708,7 +704,7 @@ Implementations: `FixtureReviewService` (P1 — loads/mutates fixture state, vie
 
 ## Appendix C — The 7 cases (canonical table)
 
-**v1.7 reduction (Gabriel-approved):** reduced from the original 11-case table to 7. Cut as *dedicated eval cases*: old #5 precedence, old #7 memory/registry, old #10 gender concordance, old #11 institution trap — the rubric only requires "at least five, including happy path/edge/boundary," the video only dramatizes 3 live, and each cut mechanic stays covered by a direct unit test (`dominant_role` precedence ordering, `lookup_registry` via `ScriptedClient`, isomorphic substitute generation in P2.3) regardless of whether a full case exercises it end-to-end. Renumbered 1–7 below; old-number cross-references throughout this plan were updated to match. The implementer drafts each `document.txt` from this table; **Gabriel drafts and signs off every `answer_key.json`** — Claude may propose a draft (tagged unsigned) to speed authoring, but it is not authoritative until Gabriel signs it, since the same model lineage later evaluated (`ClaudeAgent2`) must not grade itself.
+**v1.7 reduction (Gabriel-approved):** reduced from the original 11-case table to 7. Cut as *dedicated eval cases*: old #5 precedence, old #7 memory/registry, old #10 gender concordance, old #11 institution trap — the rubric only requires "at least five, including happy path/edge/boundary," the video only dramatizes 3 live, and each cut mechanic stays covered by a direct unit test (`dominant_role` precedence ordering, `lookup_registry` via `ScriptedClient`, isomorphic substitute generation in P2.2) regardless of whether a full case exercises it end-to-end. Renumbered 1–7 below; old-number cross-references throughout this plan were updated to match. The implementer drafts each `document.txt` from this table; **Gabriel drafts and signs off every `answer_key.json`** — Claude may propose a draft (tagged unsigned) to speed authoring, but it is not authoritative until Gabriel signs it, since the same model lineage later evaluated (`ClaudeAgent2`) must not grade itself.
 
 | # | id | Type | The document must contain | Key entities → verdict | `expected_behavior` |
 |---|---|---|---|---|---|
@@ -720,7 +716,7 @@ Implementations: `FixtureReviewService` (P1 — loads/mutates fixture state, vie
 | 6 | `case_06_correction` | Edge — correction | An entity with **5 mentions** whose role the clerk corrects | flips across the boundary on correction | exercised via the UI (view-level P1, real from P2), not `dev/evaluate.py`: correction re-applies replacement to **all 5** mentions |
 | 7 | `case_07_learning_pair` | Edge — learning | **Two documents, `document_a.txt`/`document_b.txt`, with the same signature structure**; the agent fails on A | judge in B → must-not-touch after learning | mechanics proven in P4.5 (stub); semantics = P7 exit: correct A → pattern generated → B no longer fails — **video Beat C**. One `answer_key.json` covers both documents; each entity is tagged `"document": "a" \| "b"` (plan extension on top of B.6, analogous to `expected_behavior`) |
 
-Documents are in English; the identifier convention is fixed in P0 (US-style, resolved) and applies to these documents, `PATTERNS`, and `reserved_ranges` alike.
+Documents are in English, US-style synthetic content (PRD Annex A.6, CLAUDE.md). Identifier anonymization (SSN, phone, plate) was dropped from scope 2026-07-26 — these documents may still contain such identifiers as incidental color, but nothing in the pipeline detects or substitutes them.
 
 **Post-revision note (2026-07-22).** Row 1 revises a decision this same appendix's v1.7 reduction made: that reduction cut role-precedence coverage as a *dedicated eval case*, reasoning that the mechanics stay covered by direct unit tests. Gabriel reopened that call for `case_01` specifically (not the full 16-role coverage tried and reverted in `case_02` on 2026-07-21 — see `PROGRESS.md` — but a handful of principal roles in one coherent story, names free to repeat). Row 2 is edited to match: it no longer defers to case_01's shape, since case_01 is no longer minimal itself.
 
@@ -759,10 +755,8 @@ Folder prefixes (`core/`, `ai/`, `dev/`) are the v1.6 repo-layout revision (§1)
 | `RegistroDocumento` | `DocumentRegistry` |
 | `registrar_correccion` | `register_correction` |
 | `parrafo_circundante` | `surrounding_paragraph` |
-| `siguiente_reservado` | `next_reserved` |
 | `MAX_VUELTAS` | `MAX_TURNS` |
 | `ListaAgotada` | `ListExhausted` |
-| `PATRONES` | `PATTERNS` |
 
 **Introduced by this plan (no design counterpart)** — the contract layer: `Agent1` / `Agent2` / `PatternGenerator` (abstract contracts) · `MockAgent1` / `MockAgent2` / `MisclassifyingMockAgent2` / `StubPatternGenerator` · `ClaudeAgent1` / `ClaudeAgent2` / `ClaudePatternGenerator` · `ReplayAgent1` / `ReplayAgent2` · `ScriptedClient` · `NameDetectionResult` / `ClassificationResult` · `Entity` · the `mode` switch (`fixture` / `mock` / `replay` / real). v1.4: the module split · `evaluate.py` basic vs full mode · the results artifact (B.7) · `recordings/` (B.8) · `baseline.json` (§T.7) · the `max_turns` escalation category · `assert_pattern_clean` · the L0–L4 test tiers · the Part I gate. **v1.5:** `ReviewService` / `FixtureReviewService` / `RealReviewService` (B.13) · `ReviewState` (B.7 as live state) · the UI state catalog · `fixtures/` · `templates/` + htmx partials · the dev state switcher · `clerk_action` / `status` / `approved_by` fields · the `ui` test marker · the metrics inline-SVG renderer.
 
@@ -806,8 +800,8 @@ Folder prefixes (`core/`, `ai/`, `dev/`) are the v1.6 repo-layout revision (§1)
 
 ## Appendix E — Open decisions for Gabriel (all [CONFIRM] items)
 
-1. ~~**Identifier convention** (US-style vs Panamanian formats)~~ — **[RESOLVED 2026-07-19]: US-style**, for the American instructors; fixes `PATTERNS` regexes, `reserved_ranges` values, and the case documents (P0, P2.2, Appendix C — see also PRD Annex A.6). This also settled a broader framing decision: the product names no specific country's legislation, court, or registry (see CLAUDE.md).
-2. **`names.json` contents** — the hand-curated lists and reserved-range values (B.10).
+1. ~~**Identifier convention** (US-style vs Panamanian formats)~~ — **[RESOLVED 2026-07-19]: US-style**, for the American instructors; originally fixed `PATTERNS` regexes, `reserved_ranges` values, and the case documents (P0, Appendix C — see also PRD Annex A.6). **[SUPERSEDED 2026-07-26]:** identifier anonymization (SSN/phone/plate) was dropped from scope entirely, so `PATTERNS`/`reserved_ranges` no longer exist — only the broader decisions survive: US-style synthetic content generally, and the jurisdiction-neutral product framing (see CLAUDE.md).
+2. **`names.json` contents** — the hand-curated name lists (B.10). (Reserved-range values dropped 2026-07-26 along with identifier anonymization.)
 3. **`dev/baseline.json` semantics / initial value** vs design §10 (§T.7, P8).
 4. ~~**Case 5 and the Appendix C table** vs design §6 v2.16 — numbering was reconstructed~~ — **[WITHDRAWN in v1.7, reinstated 2026-07-21]**: the original case 5 (precedence, accused-who-is-also-lawyer) was dropped from the implemented set in the 11→7 reduction as a dedicated eval case. Gabriel brought the scenario back on 2026-07-21 as the new **`case_03_boundary_self_represented`** (a self-represented lawyer, replacing the legal-entity-boundary case at that slot) — precedence now has both a dedicated eval case and the pre-existing direct unit tests on `dominant_role`. Every remaining case is corroborated by cross-references inside this plan.
 5. **`dev/prices.json` numbers** — from current Anthropic pricing at implementation time (B.11).

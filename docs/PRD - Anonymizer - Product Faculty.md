@@ -371,9 +371,11 @@ Legend: ⚙️ deterministic code · 🤖 LLM agent · 🔧 tool · 👤 human.
 | 6 | Replacement | ⚙️ | real→substitute mapping → substituted text |
 | 7 | Identifiers | ⚙️ regex | ID · phone · plate → reserved ranges |
 | 8 | Human review | 👤 | trace + document → approval / corrections |
-| 9 | Learning | ⚙️ | corrections → Agent 2 few-shots |
+| 9 | Learning | 🤖 PatternGenerator + ⚙️ | clerk correction → depersonalized pattern → Agent 2 few-shots |
 
 A useful distinction the design draws: **a tool is also code — what distinguishes it is who invokes it.** Code is executed by the orchestrator in fixed order; tools are decided by the agent on the fly.
+
+> Phase 9 is easy to misread as plumbing: its pattern generation is the system's **third LLM touchpoint** (A.16). The contracts that actually flow between phases 1 and 2 are set out in **A.13**, Agent 2's loop and its four tools in **A.14**, and the two routes into phase 4 in **A.15**.
 
 ## A.3 The 16-role precedence list (the actual artifact)
 
@@ -418,21 +420,28 @@ Four reasons the design gives for assigning from a finite, curated, approved lis
 
 **Known limit — grammatical gender:** the prototype's synthetic cases are in English, where sex only leaks through pronouns and titles (*he/she*, *Mr./Mrs.*) — the substitute must preserve them. In languages with full grammatical gender concordance (e.g. Spanish, *"la demandada fue notificada"*), stripping it would wreck the text. Accepted limit across languages: real anonymized rulings preserve grammatical gender.
 
-## A.5 Agent 2's structured output (example)
+## A.5 Agent 2's structured output — `emit_classification`
+
+The design wrote this record with Spanish field names; the frozen contract is English, and adds `title`, which isomorphic substitution needs in order to carry a form of address across (*"Mrs. Carter"* → *"Mrs. Sullivan"*):
 
 ```json
 {
-  "entidad": "ELIZABETH CARTER BENNETT",
-  "roles_detectados": ["demandante"],
-  "genero": "femenino",
-  "estructura": { "nombres": 1, "apellidos": 2, "apellido_de_casada": true },
-  "variantes": ["ELIZABETH CARTER", "Mrs. Carter"],
-  "justificacion": "se identifica como demandante en el encabezado",
-  "confianza": "alta"
+  "entity": "ELIZABETH CARTER BENNETT",
+  "detected_roles": ["plaintiff"],
+  "gender": "female",
+  "structure": { "first_names": 1, "surnames": 2, "married_surname": true },
+  "title": "Mrs.",
+  "variants": ["ELIZABETH CARTER", "Mrs. Carter"],
+  "justification": "identified as plaintiff in the header",
+  "confidence": "high"
 }
 ```
 
-`confianza` is a label, not a probability: **high** or **low**, with no intermediate score that fakes precision it does not have.
+`confidence` is a label, not a probability: **high** or **low**, with no intermediate score that fakes precision it does not have. For a `legal_entity` or `institution`, `gender` is `not_applicable`, `structure` is all zeros/false, and `title` is `null`.
+
+`emit_classification` is a *tool*, like the other three (A.14) — forcing the answer through a tool call is what removes free-text JSON parsing. It is the **terminal** one: calling it is how the agent ends its loop successfully.
+
+**This is what the model emits. It is not what the agent returns** — the `Agent2` interface returns this record plus an execution trace. See A.13.
 
 ## A.6 Identifier patterns and reserved ranges
 
@@ -450,16 +459,17 @@ Replacement values come from **reserved ranges**: national IDs from a block the 
 
 ## A.7 Learning pattern (example record)
 
-What the learning file stores — the rule, never the name:
+What the learning file stores — the rule, never the name. The frozen shape: `learning.json` is a **single flat list** of depersonalized patterns and nothing else (one bucket, no per-case or per-jurisdiction partitioning).
 
 ```json
-{
-  "patron": "nombre en bloque de firmas seguido de 'SECRETARIA AD-INT.'",
-  "rol_correcto": "secretario",
-  "error_del_agente": "lo clasificó como parte",
-  "justificacion": "las firmas de cierre son funcionarios, no partes"
-}
+[ { "pattern_id": "str",
+    "wrong_role": "party",
+    "correct_role": "clerk_of_court",
+    "pattern_text": "a name in the closing signature block, followed by a court-officer title",
+    "created_at": "iso8601" } ]
 ```
+
+`pattern_text` is the only field injected into the prompt; the rest is bookkeeping. Patterns go into a dedicated few-shot slot at Agent 2 startup, **oldest first**, with a warning above ~15 — the cost signal that the file needs pruning (A.10). Every write is gated by `assert_pattern_clean`, and the generator is itself an LLM: see A.16.
 
 ## A.8 What "role-dependent" means (definition + examples)
 
@@ -521,3 +531,78 @@ The role-dependent leak rate is treated like a test: if it exceeds its baseline,
 ## A.12 Multi-jurisdiction note
 
 Test documents may come from any jurisdiction, but the system always applies the same fixed precedence list and boundary. What may need adjustment is the shape-recognition layer — the identifier regexes, which follow national formats. The agentic loop and the role rules do not change.
+
+## A.13 The data contract chain (what actually flows between the agents)
+
+Five shapes, in order. The one worth stating explicitly is the fourth: **what the model emits is not what the agent returns.**
+
+| # | Shape | Produced by | What it carries |
+| --- | --- | --- | --- |
+| 1 | `report_names` | 🤖 Agent 1 (forced tool) | raw detections — `canonical_name` · `variants[]` · `positions[]` |
+| 2 | `Entity` | ⚙️ assembly + dedup | one record per person — `canonical` · `variants[]` · `positions[]` |
+| 3 | `emit_classification` | 🤖 Agent 2 (terminal tool) | the model's answer for one entity (A.5) |
+| 4 | `ClassificationResult` | ⚙️ the loop, around the model | shape 3 **plus** the execution trace |
+| 5 | Results artifact | ⚙️ orchestrator | per document — one shape, three uses |
+
+**1 → 2 is not a rename.** Agent 1's output is treated as unreliable-by-design for anything requiring cross-mention consistency: the same person can be reported twice under different surface forms. Merging them — `casefold()` + accent-strip, matching a detection against existing canonicals *and* variants — is deterministic code, deliberately not the agent's job, because it is string normalization rather than judgment. Its residual limit is the mention Agent 1 never reported at all; that is what the review screen's **"add missed entity"** action exists to catch, and why the limitation is accepted rather than mitigated with retries.
+
+**3 → 4 is where the two names people confuse each other with come apart.** `emit_classification` carries only judgment. `ClassificationResult` adds four fields the model never produces, appended by the loop once it ends:
+
+```python
+tool_calls: list[str]   # tool names in invocation order, excluding emit_classification
+turns: int
+escalated: bool
+escalation: {"category": str, "reason": str} | None
+```
+
+These are what make the agent's behaviour **observable rather than merely plausible**: each case's answer key declares an expected set of tool calls and an exact escalation count, and the evaluation harness checks the trace against them. The anti-theater guard (A.14) is only enforceable because the trace exists.
+
+**Shape 5 is one object with three uses** — the pipeline's output artifact, the live review state the UI mutates, and the frontend fixtures. That identity is what allowed the entire review UI to be built and demonstrated end-to-end before a single agent existed.
+
+## A.14 Agent 2's loop — what it sees, and its four tools
+
+**Bounded context by construction.** Agent 2 receives the entity name plus the paragraph surrounding its *first* mention — ±600 characters, cut outward to paragraph boundaries. It never receives the whole document. This is a commitment, not an optimization: if the full text sat in context, `search_in_document` would be theater and the loop would collapse into a single pass. Every call logs `context_chars`, and a test asserts it stayed below the document length on any document longer than twice the window — the **anti-theater guard**. By contrast Agent 1 sees the whole document in one call. Nothing is chunked anywhere in the system.
+
+**Four tools, two of which are exits.** The loop runs at most 5 turns.
+
+| Tool | Kind | Purpose |
+| --- | --- | --- |
+| `search_in_document(name)` | investigate → loop continues | substring search over the raw text; returns each hit with its zone (`header` / `body` / `signatures`) |
+| `lookup_registry(name)` | investigate → loop continues | already resolved in this document? returns the assigned role, so a resolved person is not re-reasoned |
+| `escalate_to_human(reason, category, options)` | **exit** | files the entity to the clerk's queue and ends processing for it |
+| `emit_classification(…)` | **terminal** | the answer; ends the loop successfully (A.5) |
+
+`search_in_document` re-scans the raw document rather than reading the entity's known `positions`, which is what lets it surface evidence for a mention the detection step never linked. The zone label is the cheap signal that resolves the signature-block cases — the ones where the verdict flips (A.8).
+
+**Two tools were considered and cut:** rule lookup (the anonymization rules fit in the system prompt) and legal-entity verification (the corporate suffix plus context suffices). Together with the phase-7 decision to use regex rather than an agent for identifiers (A.6), these record where the design chose *not* to spend a tool call. **Knowing where not to put an agent is part of agentic design** — and so is knowing which tools not to give it.
+
+> **Naming:** the frozen tool table calls the registry tool `lookup_registry`; the PRD body above still refers to it as `check_registry`. They are the same tool; `lookup_registry` is the canonical name.
+
+## A.15 The two escalation paths
+
+The PRD body lists five triggers. What that list does not show is that they reach the clerk by **two different routes**, decided by two different parties.
+
+| Route | Who decides | Mechanism |
+| --- | --- | --- |
+| **Agent-initiated** | 🤖 Agent 2 | calls `escalate_to_human` with a reason and a category; processing for that entity ends there, with no classification emitted |
+| **Code-initiated** | ⚙️ orchestrator | the agent emits a classification carrying `confidence: "low"`; the orchestrator reads that label and escalates. The agent's answer is preserved alongside the escalation |
+
+Both surface identically in the clerk's queue, and both set `escalated: true` on the `ClassificationResult` (A.13).
+
+The canonical category enum — `low_confidence` · `indeterminate_gender` · `exhausted_list` · `role_not_detected` · `unknown_role` · `max_turns` — is shared by both routes and drives the color coding the clerk triages by. Four of the six are raised by code rather than requested by the agent: an emitted role outside the closed list (`unknown_role`), no role found (`role_not_detected`), the loop hitting its turn cap (`max_turns`), and the substitute assigner running out of names (`exhausted_list`).
+
+**Why `confidence` is a label and not a number.** It is `"high"` or `"low"`. The escalation condition is therefore literally `confidence == "low"` — there is no threshold to tune, no calibration to defend, and no score implying a precision the model does not have. Role *conflict* is deliberately not a trigger: the precedence list is a total order, so ties cannot occur (A.3).
+
+## A.16 The three LLM touchpoints
+
+The system contains exactly three places that need a prompt, a model and a token. All three sit behind interfaces in one module, each with a mock/stub, a replay and a Claude implementation, so the orchestrator never knows which is wired. Everything else is deterministic code.
+
+| # | Touchpoint | The judgment it makes |
+| --- | --- | --- |
+| 1 | `Agent1` | which spans in this document are names |
+| 2 | `Agent2` | what role this person plays in this proceeding |
+| 3 | `PatternGenerator` | how to generalize one clerk correction into a reusable, name-free rule |
+
+The third is the one easily missed, because phase 9 reads like plumbing. It is not: `generate(paragraph, wrong_role, correct_role) → pattern_text` turns a single concrete mistake into a rule that transfers to documents it has never seen — *"a name in the closing signature block is a court officer, not a party"*. That is interpretive work in exactly the way role classification is.
+
+What surrounds it is strictly deterministic, and that is the point. The generator is handed **only the paragraph and the two roles — never the real→substitute mapping**. Its output must pass `assert_pattern_clean`, which rejects any `pattern_text` containing a real name, a registry variant or an assigned substitute, before anything can be written to `learning.json` (A.7). The same guard applies to the stub and to the real generator. **An LLM writes the learning signal; code decides whether it is safe to keep** — the same separation of judgment from structure that governs the rest of the system, applied to the system's own improvement loop.
