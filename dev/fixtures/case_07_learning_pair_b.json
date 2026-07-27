@@ -9,35 +9,6 @@
       "clerk_action": null,
       "confidence": "high",
       "detected_roles": [
-        "judge"
-      ],
-      "entity": "DEVON MALACHI STRAND",
-      "escalated": false,
-      "escalation": null,
-      "gender": "male",
-      "justification": "The same hardened structural trap as document A -- same opening placement immediately after counsel's appearance, same 'Presiding, Department N' signature with no 'Judge' token -- which is what Appendix C's 'same signature structure' requires. After the clerk corrects A's misclassification in the review UI and a clean pattern is generated and injected, the agent must resolve B correctly with no further help (P7 exit). Video demo Beat C.",
-      "positions": [
-        195,
-        5890
-      ],
-      "structure": {
-        "first_names": 2,
-        "married_surname": false,
-        "surnames": 1
-      },
-      "substitute": null,
-      "substituted": false,
-      "title": null,
-      "tool_calls": [
-        "search_in_document"
-      ],
-      "turns": 1,
-      "variants": []
-    },
-    {
-      "clerk_action": null,
-      "confidence": "high",
-      "detected_roles": [
         "plaintiff"
       ],
       "entity": "NADIA WEXFORD",
@@ -93,6 +64,35 @@
       "variants": [
         "Blue Ridge Mutual Insurance Co."
       ]
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "judge"
+      ],
+      "entity": "DEVON MALACHI STRAND",
+      "escalated": false,
+      "escalation": null,
+      "gender": "male",
+      "justification": "The same hardened structural trap as document A -- same opening placement immediately after counsel's appearance, same 'Presiding, Department N' signature with no 'Judge' token -- which is what Appendix C's 'same signature structure' requires. After the clerk corrects A's misclassification in the review UI and a clean pattern is generated and injected, the agent must resolve B correctly with no further help (P7 exit). Video demo Beat C.",
+      "positions": [
+        195,
+        5890
+      ],
+      "structure": {
+        "first_names": 2,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [
+        "search_in_document"
+      ],
+      "turns": 1,
+      "variants": []
     }
   ],
   "escalations": [],

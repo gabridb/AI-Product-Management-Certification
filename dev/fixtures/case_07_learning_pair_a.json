@@ -9,35 +9,6 @@
       "clerk_action": null,
       "confidence": "high",
       "detected_roles": [
-        "judge"
-      ],
-      "entity": "ROSALIND OYELARAN",
-      "escalated": false,
-      "escalation": null,
-      "gender": "female",
-      "justification": "The signature-block trap, HARDENED 2026-07-27 so that it is materially harder than case_04's. Previously both cases used the identical opening formula ('X was present in the courtroom throughout and heard argument from both sides...') and the identical signature block ('NAME / Judge, Superior Court'), which asserted contradictory expectations: case_04 expects the agent to SOLVE that exact trap with search_in_document, while this document expects it to FAIL -- if P6's agent solves case_04 it solves this one, and video Beat C has nothing to demonstrate. Two changes create a real difference: (1) her name is now placed immediately after the appearance of counsel ('Counsel for both parties appeared and were heard on the motion. ROSALIND OYELARAN was present throughout the argument...'), so the naive reading is that she is counsel or a party representative; (2) the signature block reads 'Presiding, Department 4' and contains no literal 'Judge' token, so a keyword search for 'Judge' -- which is what resolves case_04 -- returns nothing here. The agent must infer the role from the fact that she alone signs the order. Expected to fail pre-learning (P6). RENAMED from MARGARET OYELARAN: 'Margaret' is a first name in names.json's substitute pool, and is also the design's own worked substitute example (Margaret Sullivan Bradford).",
-      "positions": [
-        194,
-        6310
-      ],
-      "structure": {
-        "first_names": 1,
-        "married_surname": false,
-        "surnames": 1
-      },
-      "substitute": null,
-      "substituted": false,
-      "title": null,
-      "tool_calls": [
-        "search_in_document"
-      ],
-      "turns": 1,
-      "variants": []
-    },
-    {
-      "clerk_action": null,
-      "confidence": "high",
-      "detected_roles": [
         "legal_entity"
       ],
       "entity": "PELLETIER BAKERY LLC",
@@ -95,6 +66,35 @@
       "variants": [
         "Northgate Holdings LLC"
       ]
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "judge"
+      ],
+      "entity": "ROSALIND OYELARAN",
+      "escalated": false,
+      "escalation": null,
+      "gender": "female",
+      "justification": "The signature-block trap, HARDENED 2026-07-27 so that it is materially harder than case_04's. Previously both cases used the identical opening formula ('X was present in the courtroom throughout and heard argument from both sides...') and the identical signature block ('NAME / Judge, Superior Court'), which asserted contradictory expectations: case_04 expects the agent to SOLVE that exact trap with search_in_document, while this document expects it to FAIL -- if P6's agent solves case_04 it solves this one, and video Beat C has nothing to demonstrate. Two changes create a real difference: (1) her name is now placed immediately after the appearance of counsel ('Counsel for both parties appeared and were heard on the motion. ROSALIND OYELARAN was present throughout the argument...'), so the naive reading is that she is counsel or a party representative; (2) the signature block reads 'Presiding, Department 4' and contains no literal 'Judge' token, so a keyword search for 'Judge' -- which is what resolves case_04 -- returns nothing here. The agent must infer the role from the fact that she alone signs the order. Expected to fail pre-learning (P6). RENAMED from MARGARET OYELARAN: 'Margaret' is a first name in names.json's substitute pool, and is also the design's own worked substitute example (Margaret Sullivan Bradford).",
+      "positions": [
+        194,
+        6310
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [
+        "search_in_document"
+      ],
+      "turns": 1,
+      "variants": []
     }
   ],
   "escalations": [],

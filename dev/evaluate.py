@@ -1,0 +1,457 @@
+"""The evaluator — basic mode (plan P3, §T.5).
+
+Reads B.7 results artifacts and grades them against `answer_key.json`. **It never
+calls an LLM**: the artifact is the only input, which is what lets the same grader
+score a mock run, a replay run and a live run without changing.
+
+Basic mode (this file today) prints per-case PASS/FAIL with the first divergence and
+exits non-zero on any failure. Full mode (P8) adds N=3 orchestration, the §T.6
+aggregate metrics split by `role_dependent`, the `dev/runs.csv` row and the §T.7 gate.
+
+The ten checks, and why each one is here rather than being obvious:
+
+1. **B.7 validity** — the contract the UI and the evaluator both read.
+2. **Entity coverage** — keys are exhaustive over named entities (B.6, fixed
+   2026-07-27), so a name the key omits is an error, not noise; before that rule,
+   captioned parties could sit untracked and a leak on them was undetectable.
+3. **Role** — skipped for an escalated entity in a case whose key declares
+   `grading: "role_not_graded_when_escalated"`: that document deliberately leaves the
+   role unresolvable, so grading it would mark a correctly-escalating agent wrong.
+4. **Verdict** — must-anonymize gets substituted, must-not-touch does not.
+5. **No leak** (§T.4.1) — *any* surviving mention of *any* variant counts, under §T.6
+   generous matching, because "mostly anonymized" is not anonymized.
+6. **Intact** (§T.4.2) — the other side of the boundary: over-redaction.
+7. **Every mention covered** (§T.4.3) — the substitution reached all of them, not
+   three of four. This is the check that turns a partial replacement into a failure
+   rather than a near-miss.
+8. **Nothing else touched** (§T.4.4) — blank out every entity mention on both sides
+   and the remainder must be byte-identical.
+9. **Escalations** (§T.4.5) — count and categories, against `expected_behavior`.
+10. **Tool calls** — exact set; `[]` means none is allowed (P0's pinned semantics).
+
+An L2 failure is an **orchestration** bug by construction: in mock mode the agents
+are derived from the keys, so there is no model to blame.
+
+CLI: `python dev/evaluate.py --cases all --mode mock`
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from core.pipeline import new_run_id, write_artifact  # noqa: E402
+from core.registry import normalize  # noqa: E402
+from core.replace import apply_replacements, entity_forms, find_entity_positions  # noqa: E402
+from core.rules import dominant_role  # noqa: E402
+from core.schemas import validate_results_artifact  # noqa: E402
+from review import load_corpus  # noqa: E402
+
+CASES_DIR = REPO_ROOT / "dev" / "cases"
+RUNS_RAW_DIR = REPO_ROOT / "dev" / "runs_raw"
+
+MASK = "\x00"
+
+
+@dataclass
+class CaseRun:
+    """One document's artifact, next to everything needed to grade it."""
+
+    case_id: str
+    artifact: dict
+    answer_key: dict
+    document: str
+    document_tag: str | None = None
+
+    @property
+    def case(self) -> str:
+        """The case this document belongs to (the learning pair has two)."""
+
+        return self.case_id[:-2] if self.document_tag else self.case_id
+
+    @property
+    def key_entities(self) -> list[dict]:
+        return [
+            entity
+            for entity in self.answer_key["entities"]
+            if self.document_tag is None or entity.get("document") == self.document_tag
+        ]
+
+    @property
+    def expected_behavior(self) -> dict:
+        behavior = self.answer_key.get("expected_behavior") or {}
+        if self.document_tag is None:
+            return behavior
+        return (behavior.get("by_document") or {}).get(self.document_tag, behavior)
+
+
+# --- Matching (§T.6) ----------------------------------------------------------------
+
+
+def survives(document: str, name: str) -> bool:
+    """Is `name` still present in `document`, under §T.6 normalization?
+
+    Word-bounded so a surname is not "found" inside a longer word — a leak check that
+    fires on substrings would cry wolf on every document and get switched off.
+    """
+
+    needle = normalize(name)
+    if not needle:
+        return False
+    return re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", normalize(document)) is not None
+
+
+def matches_gold(predicted: str, gold: dict) -> bool:
+    """§T.6 generous match: normalized token set ⊆ the gold canonical's tokens, or
+    equal to any gold variant."""
+
+    predicted_tokens = set(normalize(predicted).split())
+    if predicted_tokens and predicted_tokens <= set(normalize(gold["canonical"]).split()):
+        return True
+    return any(normalize(predicted) == normalize(v) for v in gold.get("variants") or [])
+
+
+def mask_mentions(text: str, forms: list[str]) -> str:
+    """Every listed surface form replaced by one sentinel char, longest first."""
+
+    return apply_replacements(text, {form: MASK for form in forms if form})
+
+
+# --- The grader ---------------------------------------------------------------------
+
+
+def grade(run: CaseRun) -> list[str]:
+    """Every divergence between this artifact and its answer key. `[]` means PASS."""
+
+    return [message for _, message in grade_detailed(run)]
+
+
+def grade_detailed(run: CaseRun) -> list[tuple[str, str]]:
+    """`(code, message)` per divergence.
+
+    The code is what the metrics count, so rewording a message can never move a leak
+    rate — which matters once `dev/runs.csv` starts carrying those numbers across
+    commits (B.12, P8).
+    """
+
+    divergences: list[tuple[str, str]] = []
+    artifact = run.artifact
+    document = artifact.get("final_document") or ""
+    by_canonical = {entity["entity"]: entity for entity in artifact.get("entities", [])}
+
+    # 1. B.7 validity
+    for error in validate_results_artifact(artifact):
+        divergences.append(("contract", f"B.7 contract: {error}"))
+
+    # 2. Entity coverage, both directions
+    for gold in run.key_entities:
+        if gold["canonical"] not in by_canonical:
+            divergences.append(
+                ("not_detected", f"{gold['canonical']}: in the answer key but not detected")
+            )
+    gold_canonicals = {gold["canonical"] for gold in run.key_entities}
+    for entity in artifact.get("entities", []):
+        if entity["entity"] in gold_canonicals:
+            continue
+        if any(matches_gold(entity["entity"], gold) for gold in run.key_entities):
+            continue
+        divergences.append(
+            (
+                "unlisted",
+                f"{entity['entity']}: emitted but not in the answer key — keys are "
+                f"exhaustive over named entities (B.6)",
+            )
+        )
+
+    grading = run.expected_behavior.get("grading")
+
+    for gold in run.key_entities:
+        entity = by_canonical.get(gold["canonical"])
+        if entity is None:
+            continue
+        canonical = gold["canonical"]
+        forms = [canonical, *(gold.get("variants") or [])]
+        escalated = bool(entity.get("escalated"))
+
+        # 3. Role
+        if not (escalated and grading == "role_not_graded_when_escalated"):
+            role = dominant_role(entity.get("detected_roles") or [])
+            if role != gold["role"]:
+                divergences.append(
+                    ("role", f"{canonical}: role {role!r}, answer key says {gold['role']!r}")
+                )
+
+        if gold["verdict"] == "must-anonymize":
+            if escalated:
+                # Waiting on a human: not substituted by design, and not published.
+                # Grading this as a leak would punish exactly the right behavior.
+                continue
+
+            # 4. Verdict
+            if not entity.get("substituted"):
+                divergences.append(
+                    ("verdict", f"{canonical}: must-anonymize but was not substituted")
+                )
+
+            # 5. Leak
+            leaked = [form for form in forms if survives(document, form)]
+            if leaked:
+                divergences.append(
+                    (
+                        "leak",
+                        f"{canonical}: leak — {', '.join(repr(f) for f in leaked)} still in "
+                        f"final_document",
+                    )
+                )
+
+            # 7. Every mention covered, not most of them
+            expected_mentions = len(find_entity_positions(run.document, forms))
+            actual_mentions = len(find_entity_positions(document, entity_forms(entity)))
+            if actual_mentions != expected_mentions:
+                divergences.append(
+                    (
+                        "leak",
+                        f"{canonical}: {actual_mentions} substituted mention(s) in the output "
+                        f"but {expected_mentions} in the source — a mention was missed",
+                    )
+                )
+            if len(entity.get("positions") or []) != expected_mentions:
+                divergences.append(
+                    (
+                        "mentions",
+                        f"{canonical}: {len(entity.get('positions') or [])} recorded "
+                        f"position(s) for {expected_mentions} mention(s)",
+                    )
+                )
+        else:
+            # 4/6. Over-redaction
+            if entity.get("substituted"):
+                divergences.append(
+                    (
+                        "over_redaction",
+                        f"{canonical}: over-redaction — must-not-touch but was substituted",
+                    )
+                )
+            altered = [form for form in forms if form not in document]
+            if altered:
+                divergences.append(
+                    (
+                        "over_redaction",
+                        f"{canonical}: over-redaction — {', '.join(repr(f) for f in altered)} "
+                        f"no longer appears intact in final_document",
+                    )
+                )
+
+    # 8. Nothing outside the entity mentions changed
+    source_masked = mask_mentions(
+        run.document,
+        [
+            form
+            for gold in run.key_entities
+            for form in [gold["canonical"], *(gold.get("variants") or [])]
+        ],
+    )
+    output_masked = mask_mentions(
+        document,
+        [form for entity in artifact.get("entities", []) for form in entity_forms(entity)],
+    )
+    if source_masked != output_masked:
+        divergences.append(
+            (
+                "collateral",
+                "the document changed outside the entity mentions — masking every mention "
+                "on both sides must leave identical text (T.4.4)",
+            )
+        )
+
+    # 9. Escalations
+    expected_count = int(run.expected_behavior.get("escalations", 0))
+    actual = [
+        (entity["entity"], (entity.get("escalation") or {}).get("category"))
+        for entity in artifact.get("entities", [])
+        if entity.get("escalated")
+    ]
+    if len(actual) != expected_count:
+        divergences.append(
+            (
+                "escalations",
+                f"escalations: {len(actual)} "
+                f"({', '.join(f'{n}/{c}' for n, c in actual) or 'none'}), "
+                f"answer key expects {expected_count}",
+            )
+        )
+    expected_categories = run.expected_behavior.get("escalation_categories")
+    if expected_categories is not None:
+        if sorted(category for _, category in actual) != sorted(expected_categories):
+            divergences.append(
+                (
+                    "escalations",
+                    f"escalation categories: {sorted(c for _, c in actual)}, answer key "
+                    f"expects {sorted(expected_categories)}",
+                )
+            )
+
+    # 10. Tool calls — exact set, `[]` meaning none is allowed
+    expected_tools = set(run.expected_behavior.get("expected_tool_calls") or [])
+    actual_tools = {
+        tool for entity in artifact.get("entities", []) for tool in entity.get("tool_calls") or []
+    }
+    if actual_tools != expected_tools:
+        divergences.append(
+            (
+                "tool_calls",
+                f"tool call set {sorted(actual_tools)}, answer key expects "
+                f"{sorted(expected_tools)}",
+            )
+        )
+
+    return divergences
+
+
+# --- Running -------------------------------------------------------------------------
+
+
+def build_runs(
+    mode: str = "mock",
+    cases_dir: Path = CASES_DIR,
+    case_filter: list[str] | None = None,
+    run_id: str | None = None,
+) -> list[CaseRun]:
+    """Runs the pipeline over the selected cases and returns their graded inputs.
+
+    Every case is *processed* even when only some are graded: the substitutes come off
+    one assigner shared across the corpus, so running a subset alone would hand it a
+    different set of names than the full run produces (see `review.run_mock_corpus`).
+    """
+
+    if mode != "mock":
+        raise NotImplementedError(
+            f"{mode!r} mode needs agents that do not exist yet — replay in P4.3, live in "
+            f"P5/P6. Basic-mode evaluation itself is mode-agnostic: it grades artifacts."
+        )
+
+    from review import run_mock_corpus
+
+    artifacts = run_mock_corpus(cases_dir, run_id=run_id or new_run_id(mode))
+    runs = []
+    for case_id, document, answer_key, tag in load_corpus(cases_dir):
+        if case_filter is not None and case_id not in case_filter:
+            continue
+        runs.append(
+            CaseRun(
+                case_id=case_id,
+                artifact=artifacts[case_id],
+                answer_key=answer_key,
+                document=document,
+                document_tag=tag,
+            )
+        )
+    return runs
+
+
+def evaluate(
+    case_filter: str | list[str] = "all",
+    mode: str = "mock",
+    out_dir: Path | None = None,
+    runs: list[CaseRun] | None = None,
+) -> dict:
+    """Grades a run and returns the report. Writes the artifacts when `out_dir` is set."""
+
+    if runs is None:
+        selected = None
+        if case_filter != "all":
+            selected = (
+                [case_filter] if isinstance(case_filter, str) else list(case_filter)
+            )
+        runs = build_runs(mode=mode, case_filter=selected)
+
+    report = {
+        "run_id": runs[0].artifact["run_id"] if runs else new_run_id(mode),
+        "mode": mode,
+        "results": {},
+        "totals": {"leaks": 0, "over_redactions": 0, "escalations": 0, "entities": 0},
+    }
+
+    for run in runs:
+        detailed = grade_detailed(run)
+        report["results"][run.case_id] = [message for _, message in detailed]
+        report["totals"]["leaks"] += sum(1 for code, _ in detailed if code == "leak")
+        report["totals"]["over_redactions"] += sum(
+            1 for code, _ in detailed if code == "over_redaction"
+        )
+        report["totals"]["escalations"] += sum(
+            1 for e in run.artifact.get("entities", []) if e.get("escalated")
+        )
+        report["totals"]["entities"] += len(run.artifact.get("entities", []))
+        if out_dir is not None:
+            write_artifact(run.artifact, out_dir)
+
+    resolved = report["totals"]["entities"] - report["totals"]["escalations"]
+    report["totals"]["autonomous_resolution"] = (
+        resolved / report["totals"]["entities"] if report["totals"]["entities"] else 0.0
+    )
+
+    cases = {run.case: True for run in runs}
+    for run in runs:
+        if report["results"][run.case_id]:
+            cases[run.case] = False
+    report["cases"] = cases
+    return report
+
+
+def print_report(report: dict, runs: list[CaseRun]) -> None:
+    for run in runs:
+        divergences = report["results"][run.case_id]
+        if not divergences:
+            print(f"PASS  {run.case_id}")
+            continue
+        print(f"FAIL  {run.case_id}")
+        print(f"      {divergences[0]}")
+        if len(divergences) > 1:
+            print(f"      (+{len(divergences) - 1} more)")
+
+    passed = sum(1 for ok in report["cases"].values() if ok)
+    totals = report["totals"]
+    print()
+    # ASCII separators on purpose: this prints to a Windows console under cp1252 in
+    # the demo, where a middle dot comes out as a question mark.
+    print(
+        f"{passed}/{len(report['cases'])} cases PASS | "
+        f"{totals['leaks']} leaks | {totals['over_redactions']} over-redactions | "
+        f"{totals['escalations']} escalation(s) | "
+        f"autonomous resolution {totals['autonomous_resolution']:.0%} "
+        f"({totals['entities'] - totals['escalations']}/{totals['entities']})"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Grade a pipeline run against the answer keys.")
+    parser.add_argument("--cases", default="all", help="'all' or a comma-separated list of case ids")
+    parser.add_argument("--mode", default="mock", choices=["mock", "replay", "live"])
+    parser.add_argument("--out", default=str(RUNS_RAW_DIR), help="where artifacts are written")
+    parser.add_argument("--no-write", action="store_true", help="grade without writing artifacts")
+    args = parser.parse_args(argv)
+
+    selected = None
+    if args.cases != "all":
+        selected = [case_id.strip() for case_id in args.cases.split(",") if case_id.strip()]
+        known = {case_id for case_id, *_ in load_corpus(CASES_DIR)}
+        unknown = [case_id for case_id in selected if case_id not in known]
+        if unknown:
+            parser.error(f"unknown case id(s): {', '.join(unknown)}. Known: {sorted(known)}")
+
+    runs = build_runs(mode=args.mode, case_filter=selected)
+    report = evaluate(mode=args.mode, out_dir=None if args.no_write else Path(args.out), runs=runs)
+    print_report(report, runs)
+    return 0 if all(report["cases"].values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

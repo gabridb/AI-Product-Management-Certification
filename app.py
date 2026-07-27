@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from pathlib import Path
 
 from flask import Flask, abort, render_template, request
@@ -21,12 +22,17 @@ RUNS_CSV = REPO_ROOT / "dev" / "runs.csv"
 
 STATUS_GROUPS = {"processing": "In progress", "in_review": "To do", "approved": "Done"}
 
+# The startup mode switch (plan P3), the UI half of `ai.agent.agents_for_mode`.
+# `mock` since Phase 3: opening a case runs the real pipeline instead of loading a
+# fixture. `ANONYMIZER_MODE=fixture` puts Part I's behavior back.
+DEFAULT_MODE = os.environ.get("ANONYMIZER_MODE", "mock")
 
-def create_app(service: review.ReviewService | None = None) -> Flask:
+
+def create_app(service: review.ReviewService | None = None, mode: str | None = None) -> Flask:
     flask_app = Flask(__name__)
-    # RealReviewService from Phase 2: load/process still come from dev/fixtures/,
-    # but every mutation runs the deterministic document core (plan P2.5).
-    flask_app.config["REVIEW_SERVICE"] = service or review.RealReviewService()
+    # Mutations have run the deterministic document core since P2.5; from P3 the
+    # initial state does too (MockPipelineReviewService).
+    flask_app.config["REVIEW_SERVICE"] = service or review.service_for_mode(mode or DEFAULT_MODE)
 
     def get_service() -> review.ReviewService:
         return flask_app.config["REVIEW_SERVICE"]

@@ -1,16 +1,20 @@
-"""B.13 ReviewService port (plan v1.7, Phases 1–2).
+"""B.13 ReviewService port (plan v1.7, Phases 1–3).
 
-Two implementations behind one contract, split the way the plan builds backwards:
+Three implementations behind one contract, split the way the plan builds backwards —
+each phase replaces one more mocked layer without the UI noticing:
 
 * `FixtureReviewService` — the **read** half. Loads the B.7-shaped JSON in
   `dev/fixtures/` and persists per-case mutations to `dev/review_state/` (gitignored)
-  so the checked-in fixtures are never overwritten by a running app. `load`/`process`
-  still come from fixtures after Phase 2; the live pipeline replaces them in P3. It
-  leaves the four mutations abstract, so it cannot be instantiated on its own.
+  so the checked-in fixtures are never overwritten by a running app. It leaves the
+  four mutations abstract, so it cannot be instantiated on its own.
 * `RealReviewService` (P2.5) — the **mutation** half, for real. `correct_role` runs
   `dominant_role` -> `should_substitute` -> assign-or-release -> **replacement engine
   over the whole document**, so correcting one role flips every mention of that name
   and touches nothing else. `undo` reverses one entity through the same path.
+* `MockPipelineReviewService` (P3) — the **initial state**, for real. The un-reviewed
+  state is produced by `core.pipeline.process` on the mock agents instead of read from
+  a fixture; the fixtures become an *output* of that same code path rather than its
+  source. Selected by `service_for_mode`, which `app.py` calls at startup.
 
 Phase 1's view-level mutations are gone. They could change an entity's verdict but
 not the document, which meant resolving case 5's escalation left a minor's real name
@@ -32,20 +36,18 @@ from pathlib import Path
 
 from markupsafe import Markup, escape
 
-from core.replace import (
-    apply_replacements,
-    build_mapping,
-    entity_forms,
-    find_entity_positions,
-    restore_original,
-)
-from core.rules import dominant_role, should_substitute
+from core.pipeline import process_corpus, rebuild_state
+from core.replace import entity_forms, restore_original
 from core.schemas import PRECEDENCE, ReviewService
-from core.substitutes import IndeterminateGender, ListExhausted, SubstituteAssigner, load_names
 
 REPO_ROOT = Path(__file__).resolve().parent
 FIXTURES_DIR = REPO_ROOT / "dev" / "fixtures"
 STATE_DIR = REPO_ROOT / "dev" / "review_state"
+# Part I's UI runs directly on dev/ by design (CLAUDE.md): on dev/fixtures/ in
+# fixture mode, and from P3 on dev/cases/ in mock mode, where the initial state is
+# computed by the real pipeline instead of read from a file. Neither path survives
+# into live mode, where the document arrives as an upload.
+CASES_DIR = REPO_ROOT / "dev" / "cases"
 
 ESCALATION_COLORS = {
     "low_confidence": "red",
@@ -77,37 +79,26 @@ class EntityNotFound(KeyError):
 
 
 def list_case_ids() -> list[str]:
-    """The queue-eligible fixtures: the 8 case_* fixtures (case_07 split a/b)."""
+    """The queue-eligible documents: the 7 cases, with the learning pair split a/b.
 
-    return sorted(p.stem for p in FIXTURES_DIR.glob("case_*.json"))
+    Read from `dev/cases/` rather than from `dev/fixtures/` since P3 — the corpus is
+    what the queue browses, and in mock mode the fixtures are an *output* of it, not
+    its source. A case whose fixture has not been regenerated still appears.
+    """
+
+    ids = []
+    for case_dir in sorted(p for p in CASES_DIR.iterdir() if p.is_dir()):
+        if (case_dir / "document.txt").exists():
+            ids.append(case_dir.name)
+        else:
+            ids.extend(f"{case_dir.name}_{tag}" for tag in ("a", "b"))
+    return sorted(ids)
 
 
 def list_all_fixture_ids() -> list[str]:
     """Every fixture, including the hand-authored state_* ones (dev switcher, P1.3)."""
 
     return sorted(p.stem for p in FIXTURES_DIR.glob("*.json"))
-
-
-def _sync_root_escalations(state: dict) -> None:
-    """Rebuilds B.7's root `escalations[]` from the entities that are still escalated.
-
-    B.7 records each escalation twice — on the entity and in the root list that
-    `dev/evaluate.py` (P3) and `dev/runs.csv`'s `autonomous_resolution` read. A clerk
-    resolution used to clear only the entity's copy, so the artifact went on reporting
-    a resolved escalation as open (2026-07-27 code review). The entities are the single
-    source of truth; the root list is derived from them after every mutation, and
-    `validate_results_artifact` now rejects any artifact where the two disagree.
-    """
-
-    state["escalations"] = [
-        {
-            "entity": entity.get("entity"),
-            "category": (entity.get("escalation") or {}).get("category"),
-            "reason": (entity.get("escalation") or {}).get("reason"),
-        }
-        for entity in state.get("entities", [])
-        if entity.get("escalated")
-    ]
 
 
 def _find_entity(state: dict, canonical: str) -> dict:
@@ -117,76 +108,50 @@ def _find_entity(state: dict, canonical: str) -> dict:
     raise EntityNotFound(canonical)
 
 
-def _escalate(entity: dict, category: str, reason: str) -> None:
-    entity["escalated"] = True
-    entity["escalation"] = {"category": category, "reason": reason}
-    entity["substituted"] = False
+def load_corpus(cases_dir: Path = CASES_DIR) -> list[tuple[str, str, dict, str | None]]:
+    """`(case_id, document_text, answer_key, document_tag)` for each case document.
 
-
-def rebuild_state(state: dict, original_document: str | None = None) -> dict:
-    """Re-derives the whole document from the entity list. Mutates `state` in place.
-
-    This is P2's core composition (plan P2.5): policy -> assignment -> replacement,
-    over every entity at once rather than the one the clerk touched. Doing the
-    whole document is not overkill — it is the only way the "correct one role, all
-    five mentions flip" exit criterion can hold without the caller tracking which
-    spans belong to whom.
-
-    `original_document` is the pre-substitution text. Callers that have already
-    mutated the entity list **must** pass it, computed with `restore_original`
-    *before* the mutation: releasing a substitution clears the entity's mapping, so
-    a restore attempted afterwards would find nothing to undo and leave the
-    substitute standing in the text. It is derived here only when the state is
-    still self-consistent (the fixture generators' case).
-
-    Substitution rule, in one place so the pipeline (P3) and the service agree:
-    an entity is substituted iff it has a known dominant role, that role sits above
-    the BOUNDARY, **and** it is not escalated. The escalation clause is what keeps
-    case 5 honest — an entity waiting on a human is not quietly anonymized on a
-    provisional role, and it is also why applying this function to an untouched
-    fixture is a no-op.
+    One entry per *document*, not per case: the learning pair is two documents behind
+    one key, and the pipeline runs over documents.
     """
 
-    entities = state.get("entities") or []
-    document = state.get("final_document") or ""
-    if original_document is None:
-        original_document = restore_original(document, entities)
-
-    assigner = SubstituteAssigner(
-        load_names(), used=[e.get("substitute") for e in entities if e.get("substitute")]
-    )
-
-    for entity in entities:
-        role = dominant_role(entity.get("detected_roles") or [])
-        wants = role is not None and should_substitute(role) and not entity.get("escalated")
-        if wants and not entity.get("substitute"):
-            try:
-                entity["substitute"] = assigner.assign(
-                    gender=entity.get("gender") or "", structure=entity.get("structure") or {}
+    corpus = []
+    for case_dir in sorted(p for p in Path(cases_dir).iterdir() if p.is_dir()):
+        key = json.loads((case_dir / "answer_key.json").read_text(encoding="utf-8"))
+        if (case_dir / "document.txt").exists():
+            corpus.append(
+                (case_dir.name, (case_dir / "document.txt").read_text(encoding="utf-8"), key, None)
+            )
+        else:
+            for tag in ("a", "b"):
+                corpus.append(
+                    (
+                        f"{case_dir.name}_{tag}",
+                        (case_dir / f"document_{tag}.txt").read_text(encoding="utf-8"),
+                        key,
+                        tag,
+                    )
                 )
-            except ListExhausted:
-                _escalate(entity, "exhausted_list", "names.json substitute list exhausted for this document")
-                wants = False
-            except IndeterminateGender:
-                _escalate(entity, "indeterminate_gender", f"gender {entity.get('gender')!r} gives no first-name pool to draw from")
-                wants = False
-            except ValueError:
-                # A natural person the classifier gave no name components at all
-                # ({0 first names, 0 surnames}). B.5 has no "unsubstitutable shape"
-                # category and is a closed enum; `low_confidence` is the honest
-                # nearest — the structured output is not trustworthy enough to act on.
-                _escalate(entity, "low_confidence", "reported name structure has no first names and no surnames to mirror")
-                wants = False
-        # A released substitute is not returned to the pool: the name stays reserved
-        # to this entity, so re-tagging it back restores the same substitute instead
-        # of burning a second one.
-        entity["substituted"] = bool(wants and entity.get("substitute"))
+    return corpus
 
-    state["final_document"] = apply_replacements(original_document, build_mapping(entities))
-    for entity in entities:
-        entity["positions"] = find_entity_positions(state["final_document"], entity_forms(entity))
-    _sync_root_escalations(state)
-    return state
+
+def run_mock_corpus(cases_dir: Path = CASES_DIR, **meta) -> dict[str, dict]:
+    """Every case document through the real pipeline on mock agents (plan P3).
+
+    One shared `SubstituteAssigner` across the pass, so no two cases in the demo queue
+    wear the same fictitious name — see `core.pipeline.process_corpus`. This is the
+    function `dev/generate_fixtures.py` and the mock-mode review service both call,
+    which is what makes the P3 exit criterion ("live state pixel-equivalent to the
+    derived fixture") true by construction rather than by coincidence.
+    """
+
+    from ai.agent import agents_for_mode
+
+    items = []
+    for case_id, document, key, tag in load_corpus(cases_dir):
+        agent1, agent2 = agents_for_mode("mock", answer_key=key, document_tag=tag)
+        items.append((case_id, document, agent1, agent2))
+    return process_corpus(items, mode="mock", **meta)
 
 
 class FixtureReviewService(ReviewService):
@@ -205,21 +170,32 @@ class FixtureReviewService(ReviewService):
     def _state_path(self, case_id: str) -> Path:
         return self._state_dir / f"{case_id}.json"
 
-    def _read(self, case_id: str) -> dict:
+    def _seed(self, case_id: str) -> dict:
+        """The initial, un-reviewed state for a case. Overridden in mock mode, where
+        it is computed by the pipeline instead of read from a fixture file."""
+
         seed_path = self._seed_path(case_id)
-        state_path = self._state_path(case_id)
-        # Persisted state wins, but only while it is newer than the fixture it
-        # was derived from. Regenerating dev/fixtures/ invalidates any state
-        # mutated from the previous version: keeping it would silently serve
-        # stale content to the app while the tests, which read the fixtures
-        # directly, stayed green (2026-07-27 — that is exactly what happened to
-        # a July-22 case_01 state that outlived the answer-key corrections).
-        if state_path.exists():
-            if not seed_path.exists() or state_path.stat().st_mtime >= seed_path.stat().st_mtime:
-                return json.loads(state_path.read_text(encoding="utf-8"))
         if not seed_path.exists():
             raise FileNotFoundError(f"no fixture for case_id={case_id!r}")
         return json.loads(seed_path.read_text(encoding="utf-8"))
+
+    def _seed_mtime(self, case_id: str) -> float | None:
+        seed_path = self._seed_path(case_id)
+        return seed_path.stat().st_mtime if seed_path.exists() else None
+
+    def _read(self, case_id: str) -> dict:
+        state_path = self._state_path(case_id)
+        # Persisted state wins, but only while it is newer than the seed it was
+        # derived from. Regenerating dev/fixtures/ — or editing a case document —
+        # invalidates any state mutated from the previous version: keeping it would
+        # silently serve stale content to the app while the tests, which read the
+        # fixtures directly, stayed green (2026-07-27 — that is exactly what happened
+        # to a July-22 case_01 state that outlived the answer-key corrections).
+        if state_path.exists():
+            seed_mtime = self._seed_mtime(case_id)
+            if seed_mtime is None or state_path.stat().st_mtime >= seed_mtime:
+                return json.loads(state_path.read_text(encoding="utf-8"))
+        return self._seed(case_id)
 
     def _write(self, case_id: str, state: dict) -> None:
         self._state_dir.mkdir(parents=True, exist_ok=True)
@@ -260,8 +236,8 @@ class RealReviewService(FixtureReviewService):
         # Same freshness rule as _read: history taken against a fixture that has
         # since been regenerated would restore fields that no longer describe
         # anything in the document.
-        seed = self._seed_path(case_id)
-        if seed.exists() and path.stat().st_mtime < seed.stat().st_mtime:
+        seed_mtime = self._seed_mtime(case_id)
+        if seed_mtime is not None and path.stat().st_mtime < seed_mtime:
             return []
         return json.loads(path.read_text(encoding="utf-8"))
 
@@ -372,6 +348,102 @@ class RealReviewService(FixtureReviewService):
         state["approved_at"] = datetime.now(timezone.utc).isoformat()
         self._write(case_id, state)
         return state
+
+
+class MockPipelineReviewService(RealReviewService):
+    """P3 — the initial state stops being a file and becomes a pipeline run.
+
+    Same class as `RealReviewService` in every other respect: the four mutations, the
+    persistence and the staleness rule are unchanged. What changes is where an
+    un-reviewed case comes from — `core.pipeline.process` over `dev/cases/` with the
+    mock agents, rather than `dev/fixtures/<case_id>.json`. Delete every case fixture
+    and this service still serves the queue; that is the difference the P3 exit
+    criterion is asking about.
+
+    The `state_*` fixtures have no case behind them (they are invented documents for
+    UI states the keys cannot express), so those still load from `dev/fixtures/` —
+    which is what keeps the /dev/states switcher working.
+    """
+
+    def __init__(self, *args, cases_dir: Path = CASES_DIR, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._cases_dir = Path(cases_dir)
+        self._corpus_cache: dict[str, dict] | None = None
+        self._corpus_stamp: float | None = None
+
+    def _cases_stamp(self) -> float:
+        return max(
+            (p.stat().st_mtime for p in self._cases_dir.rglob("*") if p.is_file()), default=0.0
+        )
+
+    def _corpus(self) -> dict[str, dict]:
+        """The whole corpus, computed once and re-computed when a case file changes.
+
+        Every case, not just the one asked for, because the substitutes come off one
+        assigner shared across the corpus (see `run_mock_corpus`) — asking for case 3
+        alone would hand it case 1's names.
+        """
+
+        stamp = self._cases_stamp()
+        if self._corpus_cache is None or stamp != self._corpus_stamp:
+            self._corpus_cache = run_mock_corpus(self._cases_dir)
+            self._corpus_stamp = stamp
+        return self._corpus_cache
+
+    def _case_files(self, case_id: str) -> list[Path]:
+        """The source files a case's state is derived from, for the staleness rule."""
+
+        direct = self._cases_dir / case_id
+        if (direct / "document.txt").exists():
+            return [direct / "document.txt", direct / "answer_key.json"]
+        if case_id[-2:] in ("_a", "_b"):
+            parent = self._cases_dir / case_id[:-2]
+            document = parent / f"document_{case_id[-1]}.txt"
+            if document.exists():
+                return [document, parent / "answer_key.json"]
+        return []
+
+    def _seed(self, case_id: str) -> dict:
+        corpus = self._corpus()
+        if case_id in corpus:
+            # A copy: the caller mutates the state it is handed, and the corpus cache
+            # is shared by every subsequent load.
+            return json.loads(json.dumps(corpus[case_id]))
+        return super()._seed(case_id)
+
+    def _seed_mtime(self, case_id: str) -> float | None:
+        files = [path for path in self._case_files(case_id) if path.exists()]
+        if files:
+            return max(path.stat().st_mtime for path in files)
+        return super()._seed_mtime(case_id)
+
+    def process(self, case_id: str | None, text: str | None) -> dict:
+        if case_id is not None:
+            return self._read(case_id)
+        raise NotImplementedError(
+            "mock mode cannot process an arbitrary document: MockAgent1 reports the "
+            "names an answer key declares, and an uploaded file has no key. Finding "
+            "names in unseen text is ClaudeAgent1's job (P5)."
+        )
+
+
+SERVICES = {"fixture": RealReviewService, "mock": MockPipelineReviewService}
+
+
+def service_for_mode(mode: str, **kwargs) -> ReviewService:
+    """The startup switch on the UI side, mirroring `ai.agent.agents_for_mode`.
+
+    `fixture` keeps Part I's behavior (initial state read from `dev/fixtures/`) and is
+    what the hand-authored UI-state catalog needs; `mock` generates it live.
+    """
+
+    if mode in SERVICES:
+        return SERVICES[mode](**kwargs)
+    if mode in ("replay", "live"):
+        raise NotImplementedError(
+            f"{mode!r} mode needs agents that do not exist yet — replay in P4.3, live in P5/P6"
+        )
+    raise ValueError(f"unknown mode {mode!r}: expected one of {sorted(SERVICES)}")
 
 
 # --- Presentation helpers -----------------------------------------------------------

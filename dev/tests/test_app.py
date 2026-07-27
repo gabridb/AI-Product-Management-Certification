@@ -81,14 +81,18 @@ def test_correct_role_htmx_action_returns_fragment(client):
 
 
 @pytest.mark.ui
-def test_correction_on_five_mention_fixture_updates_all_five_chips(client):
+def test_correction_on_five_mention_fixture_updates_all_five_chips(client, service):
     response = client.post(
         "/review/case_06_correction/correct_role",
         data={"canonical": "DOROTHY MAE PRESTON", "role": "family_member"},
     )
     body = response.get_data(as_text=True)
+    # Chip ids are keyed by the entity's index in the state, and that index is the
+    # document's own order of first mention since P3 — read it rather than assume it.
+    entities = service.load("case_06_correction")["entities"]
+    index = next(i for i, e in enumerate(entities) if e["entity"] == "DOROTHY MAE PRESTON")
     for occurrence in range(5):
-        assert f'id="entity-0-{occurrence}"' in body
+        assert f'id="entity-{index}-{occurrence}"' in body
 
 
 @pytest.mark.ui
@@ -325,3 +329,46 @@ def test_queue_search_empty_results(client):
     response = client.get("/?q=nonexistentsearchterm")
     body = response.get_data(as_text=True)
     assert "No" in body
+
+
+# --- Phase 3: the startup mode switch ----------------------------------------------
+
+
+@pytest.mark.ui
+def test_the_app_runs_the_pipeline_by_default(tmp_path):
+    """`create_app()` with no injected service picks the mode switch's default, which
+    is `mock` since P3 — so the queue is served by live pipeline runs, not by files."""
+
+    flask_app = app_module.create_app()
+    assert isinstance(
+        flask_app.config["REVIEW_SERVICE"], review.MockPipelineReviewService
+    )
+
+
+@pytest.mark.ui
+def test_the_mode_switch_can_put_the_fixture_service_back():
+    flask_app = app_module.create_app(mode="fixture")
+    service = flask_app.config["REVIEW_SERVICE"]
+    assert isinstance(service, review.RealReviewService)
+    assert not isinstance(service, review.MockPipelineReviewService)
+
+
+@pytest.mark.mock
+def test_a_review_page_renders_from_a_live_pipeline_run(tmp_path):
+    """End to end through HTTP with no fixture on disk: the P3 exit criterion as the
+    clerk experiences it. The chips, the sidebar buckets and the escalation card all
+    come from an artifact that was computed on the way in."""
+
+    service = review.MockPipelineReviewService(
+        fixtures_dir=tmp_path / "no-fixtures", state_dir=tmp_path / "state"
+    )
+    flask_app = app_module.create_app(service)
+    flask_app.config["TESTING"] = True
+    client = flask_app.test_client()
+
+    response = client.get("/review/case_05_escalation")
+
+    assert response.status_code == 200
+    body = response.get_data(as_text=True)
+    assert "KATIA" in body
+    assert "chip--escalated" in body  # the low_confidence card, red per §2

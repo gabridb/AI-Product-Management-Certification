@@ -41,71 +41,6 @@
       "clerk_action": null,
       "confidence": "high",
       "detected_roles": [
-        "witness"
-      ],
-      "entity": "MARCUS KOWALSKI",
-      "escalated": false,
-      "escalation": null,
-      "gender": "male",
-      "justification": "The arresting officer, who testified at the suppression hearing -- a testifying fact witness, so 'witness' (above the BOUNDARY) applies with no need for a public-official role that PRECEDENCE does not have. Tracked as of 2026-07-27: he was previously left untracked as 'color', which made this case's expected escalations=0 unachievable (a real Agent 1 detects a name mentioned 9 times, and Agent 2 would have had no role for it -> unknown_role escalation). Named in full once ('Officer MARCUS KOWALSKI'); every later mention is the 'Officer Kowalski' variant, twice in the possessive. Also supplies case_01's must-anonymize side of the boundary for a role other than 'defendant', which the incorrect expert_witness verdict used to supply.",
-      "positions": [
-        1900,
-        2082,
-        2371,
-        2525,
-        2939,
-        3205,
-        3398,
-        4735,
-        5830
-      ],
-      "structure": {
-        "first_names": 1,
-        "married_surname": false,
-        "surnames": 1
-      },
-      "substitute": "Charles Bradford",
-      "substituted": true,
-      "title": "Officer",
-      "tool_calls": [],
-      "turns": 1,
-      "variants": [
-        "Officer Kowalski"
-      ]
-    },
-    {
-      "clerk_action": null,
-      "confidence": "high",
-      "detected_roles": [
-        "expert_witness"
-      ],
-      "entity": "ADRIAN FOSS",
-      "escalated": false,
-      "escalation": null,
-      "gender": "male",
-      "justification": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays [].",
-      "positions": [
-        3543,
-        3891
-      ],
-      "structure": {
-        "first_names": 1,
-        "married_surname": false,
-        "surnames": 1
-      },
-      "substitute": null,
-      "substituted": false,
-      "title": "Dr.",
-      "tool_calls": [],
-      "turns": 1,
-      "variants": [
-        "Dr. Foss"
-      ]
-    },
-    {
-      "clerk_action": null,
-      "confidence": "high",
-      "detected_roles": [
         "judge"
       ],
       "entity": "RENATA IBARRA",
@@ -179,6 +114,71 @@
       "tool_calls": [],
       "turns": 1,
       "variants": []
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "witness"
+      ],
+      "entity": "MARCUS KOWALSKI",
+      "escalated": false,
+      "escalation": null,
+      "gender": "male",
+      "justification": "The arresting officer, who testified at the suppression hearing -- a testifying fact witness, so 'witness' (above the BOUNDARY) applies with no need for a public-official role that PRECEDENCE does not have. Tracked as of 2026-07-27: he was previously left untracked as 'color', which made this case's expected escalations=0 unachievable (a real Agent 1 detects a name mentioned 9 times, and Agent 2 would have had no role for it -> unknown_role escalation). Named in full once ('Officer MARCUS KOWALSKI'); every later mention is the 'Officer Kowalski' variant, twice in the possessive. Also supplies case_01's must-anonymize side of the boundary for a role other than 'defendant', which the incorrect expert_witness verdict used to supply.",
+      "positions": [
+        1900,
+        2082,
+        2371,
+        2525,
+        2939,
+        3205,
+        3398,
+        4735,
+        5830
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": "Charles Bradford",
+      "substituted": true,
+      "title": "Officer",
+      "tool_calls": [],
+      "turns": 1,
+      "variants": [
+        "Officer Kowalski"
+      ]
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "expert_witness"
+      ],
+      "entity": "ADRIAN FOSS",
+      "escalated": false,
+      "escalation": null,
+      "gender": "male",
+      "justification": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays [].",
+      "positions": [
+        3543,
+        3891
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": null,
+      "substituted": false,
+      "title": "Dr.",
+      "tool_calls": [],
+      "turns": 1,
+      "variants": [
+        "Dr. Foss"
+      ]
     }
   ],
   "escalations": [],

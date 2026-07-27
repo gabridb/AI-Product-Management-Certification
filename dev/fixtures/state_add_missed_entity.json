@@ -41,35 +41,6 @@
       "clerk_action": null,
       "confidence": "high",
       "detected_roles": [
-        "expert_witness"
-      ],
-      "entity": "ADRIAN FOSS",
-      "escalated": false,
-      "escalation": null,
-      "gender": "male",
-      "justification": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays [].",
-      "positions": [
-        3542,
-        3890
-      ],
-      "structure": {
-        "first_names": 1,
-        "married_surname": false,
-        "surnames": 1
-      },
-      "substitute": null,
-      "substituted": false,
-      "title": "Dr.",
-      "tool_calls": [],
-      "turns": 1,
-      "variants": [
-        "Dr. Foss"
-      ]
-    },
-    {
-      "clerk_action": null,
-      "confidence": "high",
-      "detected_roles": [
         "judge"
       ],
       "entity": "RENATA IBARRA",
@@ -143,6 +114,35 @@
       "tool_calls": [],
       "turns": 1,
       "variants": []
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "expert_witness"
+      ],
+      "entity": "ADRIAN FOSS",
+      "escalated": false,
+      "escalation": null,
+      "gender": "male",
+      "justification": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays [].",
+      "positions": [
+        3542,
+        3890
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": null,
+      "substituted": false,
+      "title": "Dr.",
+      "tool_calls": [],
+      "turns": 1,
+      "variants": [
+        "Dr. Foss"
+      ]
     },
     {
       "clerk_action": "added",

@@ -146,6 +146,35 @@ def test_every_surface_form_appears_in_its_document(all_cases):
             )
 
 
+def test_entities_are_ordered_by_first_mention(all_cases):
+    """§2's pinned "answer-key entity ordering: ascending first mention position".
+
+    Untested until P3, and violated by four of the seven keys — which mattered the
+    moment `MockAgent1` started reporting the key's entities as if it had read them
+    off the document: `declared_escalations` attributes escalation categories
+    positionally, and the substitute assigner hands out names in the order entities
+    arrive, so a key ordered by anything else silently changes both.
+    """
+
+    from core.replace import find_entity_positions
+
+    documents = all_cases["documents"]
+    by_document: dict[str, list[tuple[int, str]]] = {}
+    for entity in all_cases["answer_key"]["entities"]:
+        tag = entity.get("document") or "default"
+        text = documents[tag]
+        positions = find_entity_positions(text, [entity["canonical"], *entity["variants"]])
+        assert positions, f"{entity['canonical']} is not in document {tag}"
+        by_document.setdefault(tag, []).append((positions[0], entity["canonical"]))
+
+    for tag, entries in by_document.items():
+        assert entries == sorted(entries), (
+            f"{all_cases['case_id']} document {tag}: entities are ordered "
+            f"{[name for _, name in entries]} but first mention puts them in "
+            f"{[name for _, name in sorted(entries)]}"
+        )
+
+
 def test_key_is_exhaustive_over_all_caps_names(all_cases):
     """The bug this closes: captioned parties (CARTWRIGHT, BRENNAN, ASHWORTH,
     PELLETIER) sat in the documents with no entry in the key, so evaluate.py's

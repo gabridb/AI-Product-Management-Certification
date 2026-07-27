@@ -6,40 +6,6 @@
   "context_chars_per_call": [],
   "entities": [
     {
-      "clerk_action": "corrected",
-      "confidence": "high",
-      "detected_roles": [
-        "family_member"
-      ],
-      "entity": "DOROTHY MAE PRESTON",
-      "escalated": false,
-      "escalation": null,
-      "gender": "female",
-      "justification": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, bare Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py. role_dependent=false because her role is stated outright and repeatedly ('the witness', 'she testified solely as a fact witness') -- the clerk correction this case demonstrates is an exercise of the UI path, not a plausible reading of the text.",
-      "positions": [
-        104,
-        3413,
-        3493,
-        4209,
-        4505
-      ],
-      "structure": {
-        "first_names": 2,
-        "married_surname": false,
-        "surnames": 1
-      },
-      "substitute": "Margaret Eleanor Pemberton",
-      "substituted": true,
-      "title": "Ms.",
-      "tool_calls": [],
-      "turns": 1,
-      "variants": [
-        "DOROTHY PRESTON",
-        "Ms. Preston",
-        "Preston"
-      ]
-    },
-    {
       "clerk_action": null,
       "confidence": "high",
       "detected_roles": [
@@ -59,7 +25,7 @@
         "married_surname": false,
         "surnames": 1
       },
-      "substitute": "Susan Winslow",
+      "substitute": "Margaret Pemberton",
       "substituted": true,
       "title": null,
       "tool_calls": [],
@@ -78,17 +44,17 @@
       "gender": "not_applicable",
       "justification": "ADDED 2026-07-27: the captioned defendant organization, previously untracked despite ten mentions. legal_entity sits below the BOUNDARY -> preserved verbatim. Appears once in the ALL-CAPS caption, the rest in title case in the body.",
       "positions": [
-        61,
-        652,
-        696,
-        960,
-        1202,
-        1522,
-        3373,
-        4818,
-        5564,
-        6002,
-        6354
+        66,
+        657,
+        701,
+        965,
+        1207,
+        1527,
+        3378,
+        4813,
+        5559,
+        5997,
+        6349
       ],
       "structure": {
         "first_names": 0,
@@ -103,10 +69,44 @@
       "variants": [
         "Oakridge Property Management"
       ]
+    },
+    {
+      "clerk_action": "corrected",
+      "confidence": "high",
+      "detected_roles": [
+        "family_member"
+      ],
+      "entity": "DOROTHY MAE PRESTON",
+      "escalated": false,
+      "escalation": null,
+      "gender": "female",
+      "justification": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, bare Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py. role_dependent=false because her role is stated outright and repeatedly ('the witness', 'she testified solely as a fact witness') -- the clerk correction this case demonstrates is an exercise of the UI path, not a plausible reading of the text.",
+      "positions": [
+        109,
+        3418,
+        3495,
+        4209,
+        4502
+      ],
+      "structure": {
+        "first_names": 2,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": "Eleanor Susan Winslow",
+      "substituted": true,
+      "title": "Ms.",
+      "tool_calls": [],
+      "turns": 1,
+      "variants": [
+        "DOROTHY PRESTON",
+        "Ms. Preston",
+        "Preston"
+      ]
     }
   ],
   "escalations": [],
-  "final_document": "IN THE DISTRICT COURT\nCASE NO. 24-CV-04471\n\nSusan Winslow v. OAKRIDGE PROPERTY MANAGEMENT\n\nTRIAL ORDER\n\nMargaret Eleanor Pemberton testified at trial regarding the condition of the leased premises at the time she vacated. Trial was held over one day, on April 11, 2024, before the Court sitting without a jury. Having considered the testimony presented, the exhibits admitted into evidence, and the arguments of counsel, the Court now enters the following findings and order.\n\nBACKGROUND\n\nSusan Winslow, the plaintiff in this action and the landlord of the residential property at issue, brought suit against the defendant property management company, Oakridge Property Management, alleging that Oakridge Property Management failed to properly maintain the leased premises during the tenancy of the witness, who resided in the unit for approximately three years before vacating in early 2023. The plaintiff's theory of the case, as presented at trial, is that Oakridge Property Management's failure to timely repair a known plumbing defect resulted in water intrusion that damaged flooring, drywall, and certain fixtures within the unit, and that the cost of remediating that damage should be borne by Oakridge Property Management under the terms of its management agreement with her rather than by her.\n\nThe witness was called by the plaintiff to testify regarding her firsthand observations of the condition of the unit during her tenancy, and in particular regarding the water leak at issue and her communications with Oakridge Property Management concerning it. She was not a party to this action and had no financial stake in its outcome; she testified solely as a fact witness regarding events she personally observed while residing in the unit.\n\nTESTIMONY\n\nThe witness testified that she moved into the unit in early 2020 and that the leak in question first became apparent to her in the fall of 2022, when she noticed a damp patch on the carpet near an interior wall shared with the unit's utility closet. She stated that she notified the property manager of a water leak on four separate occasions between January and March 2023, each time by telephone, and that on each occasion she was told that a maintenance technician would be sent to inspect the unit, though she testified that no technician actually appeared following any of the first three calls. She testified that a technician finally came to inspect the unit following her fourth call, in early March 2023, and that the technician identified a failed connection in the utility closet as the source of the leak, but that the necessary repair was not completed until after she had already vacated the unit at the end of her lease term later that month.\n\nThe witness described the progressive damage she observed over that period, testifying that the damp patch on the carpet grew steadily larger over the weeks following her first report, that a musty odor began to develop in the affected area by February 2023, and that by the time she moved out, a visible section of baseboard along the shared wall had begun to warp and separate from the wall. She testified that she took several photographs documenting the damage over time using her personal phone, and those photographs were admitted into evidence without objection as Plaintiff's Exhibits 4 through 11.\n\nOn cross-examination, defense counsel for Oakridge Property Management questioned Margaret Pemberton regarding the precision of her recollection as to dates, and Ms. Pemberton acknowledged that she did not retain copies of the written notices she claims to have sent, explaining that her communications with the property manager had been by phone rather than in writing and that she had not thought to follow up any of the calls with an email or letter memorializing the conversation. Defense counsel also questioned her regarding whether any of the observed damage might have predated her tenancy or resulted from causes unrelated to the plumbing defect she described, which she disputed, testifying that she had inspected the unit closely at move-in and observed no comparable staining, odor, or structural irregularity in that area of the unit at that time.\n\nThe Court found Margaret Pemberton's testimony regarding the leak credible, noting that her account of the sequence of events was internally consistent, was corroborated by the timestamped photographs admitted into evidence, and was not meaningfully undermined on cross-examination. The Court further found that Pemberton's testimony regarding the extent of the resulting damage was only partially corroborated by the photographs in evidence, which document visible surface damage but do not, standing alone, establish the full scope of any underlying structural damage that a contractor's estimate might otherwise support.\n\nOakridge Property Management called its own maintenance supervisor, who testified that departmental records reflect only two service requests logged for the unit during the relevant period rather than the four calls described by the witness, though he acknowledged on cross-examination that the department's call-logging practices at the time were informal and that calls routed through the after-hours answering service were not always entered into the tracking system used to generate the records produced in discovery.\n\nDAMAGES\n\nThe plaintiff presented a contractor's estimate placing the cost of remediation, including flooring replacement, drywall repair, and remediation of any residual moisture damage behind the affected wall, at $2,400. Oakridge Property Management did not present a competing estimate but argued that the plaintiff's estimate was not adequately itemized. The Court has reviewed the estimate and finds it sufficiently detailed and reasonable in light of the damage described in the testimony and depicted in the photographic exhibits.\n\nCONCLUSION\n\nHaving weighed the credibility of the witnesses and the documentary evidence as a whole, the Court finds that Oakridge Property Management's delay in addressing the reported leak fell below the standard of care required under its management agreement with the plaintiff, and that this delay was a substantial factor in causing the damage described at trial.\n\nJudgment shall enter for the plaintiff in the amount of $2,400, together with costs as allowed by law. Oakridge Property Management shall satisfy the judgment within thirty days of the date of this order.\n\nSO ORDERED.\n",
+  "final_document": "IN THE DISTRICT COURT\nCASE NO. 24-CV-04471\n\nMargaret Pemberton v. OAKRIDGE PROPERTY MANAGEMENT\n\nTRIAL ORDER\n\nEleanor Susan Winslow testified at trial regarding the condition of the leased premises at the time she vacated. Trial was held over one day, on April 11, 2024, before the Court sitting without a jury. Having considered the testimony presented, the exhibits admitted into evidence, and the arguments of counsel, the Court now enters the following findings and order.\n\nBACKGROUND\n\nMargaret Pemberton, the plaintiff in this action and the landlord of the residential property at issue, brought suit against the defendant property management company, Oakridge Property Management, alleging that Oakridge Property Management failed to properly maintain the leased premises during the tenancy of the witness, who resided in the unit for approximately three years before vacating in early 2023. The plaintiff's theory of the case, as presented at trial, is that Oakridge Property Management's failure to timely repair a known plumbing defect resulted in water intrusion that damaged flooring, drywall, and certain fixtures within the unit, and that the cost of remediating that damage should be borne by Oakridge Property Management under the terms of its management agreement with her rather than by her.\n\nThe witness was called by the plaintiff to testify regarding her firsthand observations of the condition of the unit during her tenancy, and in particular regarding the water leak at issue and her communications with Oakridge Property Management concerning it. She was not a party to this action and had no financial stake in its outcome; she testified solely as a fact witness regarding events she personally observed while residing in the unit.\n\nTESTIMONY\n\nThe witness testified that she moved into the unit in early 2020 and that the leak in question first became apparent to her in the fall of 2022, when she noticed a damp patch on the carpet near an interior wall shared with the unit's utility closet. She stated that she notified the property manager of a water leak on four separate occasions between January and March 2023, each time by telephone, and that on each occasion she was told that a maintenance technician would be sent to inspect the unit, though she testified that no technician actually appeared following any of the first three calls. She testified that a technician finally came to inspect the unit following her fourth call, in early March 2023, and that the technician identified a failed connection in the utility closet as the source of the leak, but that the necessary repair was not completed until after she had already vacated the unit at the end of her lease term later that month.\n\nThe witness described the progressive damage she observed over that period, testifying that the damp patch on the carpet grew steadily larger over the weeks following her first report, that a musty odor began to develop in the affected area by February 2023, and that by the time she moved out, a visible section of baseboard along the shared wall had begun to warp and separate from the wall. She testified that she took several photographs documenting the damage over time using her personal phone, and those photographs were admitted into evidence without objection as Plaintiff's Exhibits 4 through 11.\n\nOn cross-examination, defense counsel for Oakridge Property Management questioned Eleanor Winslow regarding the precision of her recollection as to dates, and Ms. Winslow acknowledged that she did not retain copies of the written notices she claims to have sent, explaining that her communications with the property manager had been by phone rather than in writing and that she had not thought to follow up any of the calls with an email or letter memorializing the conversation. Defense counsel also questioned her regarding whether any of the observed damage might have predated her tenancy or resulted from causes unrelated to the plumbing defect she described, which she disputed, testifying that she had inspected the unit closely at move-in and observed no comparable staining, odor, or structural irregularity in that area of the unit at that time.\n\nThe Court found Eleanor Winslow's testimony regarding the leak credible, noting that her account of the sequence of events was internally consistent, was corroborated by the timestamped photographs admitted into evidence, and was not meaningfully undermined on cross-examination. The Court further found that Winslow's testimony regarding the extent of the resulting damage was only partially corroborated by the photographs in evidence, which document visible surface damage but do not, standing alone, establish the full scope of any underlying structural damage that a contractor's estimate might otherwise support.\n\nOakridge Property Management called its own maintenance supervisor, who testified that departmental records reflect only two service requests logged for the unit during the relevant period rather than the four calls described by the witness, though he acknowledged on cross-examination that the department's call-logging practices at the time were informal and that calls routed through the after-hours answering service were not always entered into the tracking system used to generate the records produced in discovery.\n\nDAMAGES\n\nThe plaintiff presented a contractor's estimate placing the cost of remediation, including flooring replacement, drywall repair, and remediation of any residual moisture damage behind the affected wall, at $2,400. Oakridge Property Management did not present a competing estimate but argued that the plaintiff's estimate was not adequately itemized. The Court has reviewed the estimate and finds it sufficiently detailed and reasonable in light of the damage described in the testimony and depicted in the photographic exhibits.\n\nCONCLUSION\n\nHaving weighed the credibility of the witnesses and the documentary evidence as a whole, the Court finds that Oakridge Property Management's delay in addressing the reported leak fell below the standard of care required under its management agreement with the plaintiff, and that this delay was a substantial factor in causing the damage described at trial.\n\nJudgment shall enter for the plaintiff in the amount of $2,400, together with costs as allowed by law. Oakridge Property Management shall satisfy the judgment within thirty days of the date of this order.\n\nSO ORDERED.\n",
   "mode": "fixture",
   "model": null,
   "prompt_version": null,

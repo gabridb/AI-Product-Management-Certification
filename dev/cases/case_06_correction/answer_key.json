@@ -4,17 +4,6 @@
   "doc_id": "case_06_correction",
   "entities": [
     {
-      "canonical": "DOROTHY MAE PRESTON",
-      "variants": ["DOROTHY PRESTON", "Ms. Preston", "Preston"],
-      "verdict": "must-anonymize",
-      "role": "witness",
-      "role_dependent": false,
-      "gender": "female",
-      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
-      "title": "Ms.",
-      "note": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, bare Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py. role_dependent=false because her role is stated outright and repeatedly ('the witness', 'she testified solely as a fact witness') -- the clerk correction this case demonstrates is an exercise of the UI path, not a plausible reading of the text."
-    },
-    {
       "canonical": "HELEN BRENNAN",
       "variants": [],
       "verdict": "must-anonymize",
@@ -35,6 +24,17 @@
       "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
       "title": null,
       "note": "ADDED 2026-07-27: the captioned defendant organization, previously untracked despite ten mentions. legal_entity sits below the BOUNDARY -> preserved verbatim. Appears once in the ALL-CAPS caption, the rest in title case in the body."
+    },
+    {
+      "canonical": "DOROTHY MAE PRESTON",
+      "variants": ["DOROTHY PRESTON", "Ms. Preston", "Preston"],
+      "verdict": "must-anonymize",
+      "role": "witness",
+      "role_dependent": false,
+      "gender": "female",
+      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "title": "Ms.",
+      "note": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, bare Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py. role_dependent=false because her role is stated outright and repeatedly ('the witness', 'she testified solely as a fact witness') -- the clerk correction this case demonstrates is an exercise of the UI path, not a plausible reading of the text."
     }
   ],
   "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }
