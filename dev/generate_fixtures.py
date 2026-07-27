@@ -27,7 +27,7 @@ CASES_DIR = REPO_ROOT / "dev" / "cases"
 FIXTURES_DIR = REPO_ROOT / "dev" / "fixtures"
 NAMES_PATH = REPO_ROOT / "names.json"
 
-TITLE_PREFIXES = ("Mr.", "Mrs.", "Ms.", "Dr.", "Judge")
+TITLE_PREFIXES = ("Mr.", "Mrs.", "Ms.", "Dr.", "Judge", "Officer")
 FIXED_TIMESTAMP = "2026-07-19T00:00:00Z"
 FIXED_COMMIT = "fixture-seed"
 
@@ -217,7 +217,12 @@ def generate_all() -> list[Path]:
             for suffix, doc_path in (("a", multi_doc_path_a), ("b", case_dir / "document_b.txt")):
                 text = doc_path.read_text(encoding="utf-8")
                 entities = [e for e in key["entities"] if e.get("document") == suffix]
-                fixture = build_fixture(doc_id, f"{doc_id}_{suffix}", text, entities, key["expected_behavior"], names, substitute_counter)
+                # Per-document expectations when the key declares them (B.6
+                # by_document extension, 2026-07-27); the root block otherwise.
+                behavior = key["expected_behavior"].get("by_document", {}).get(
+                    suffix, key["expected_behavior"]
+                )
+                fixture = build_fixture(doc_id, f"{doc_id}_{suffix}", text, entities, behavior, names, substitute_counter)
                 out_path = FIXTURES_DIR / f"{doc_id}_{suffix}.json"
                 out_path.write_text(
                     json.dumps(fixture, sort_keys=True, ensure_ascii=False, indent=2) + "\n",

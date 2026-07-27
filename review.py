@@ -103,10 +103,17 @@ class FixtureReviewService(ReviewService):
         return self._state_dir / f"{case_id}.json"
 
     def _read(self, case_id: str) -> dict:
-        state_path = self._state_path(case_id)
-        if state_path.exists():
-            return json.loads(state_path.read_text(encoding="utf-8"))
         seed_path = self._seed_path(case_id)
+        state_path = self._state_path(case_id)
+        # Persisted state wins, but only while it is newer than the fixture it
+        # was derived from. Regenerating dev/fixtures/ invalidates any state
+        # mutated from the previous version: keeping it would silently serve
+        # stale content to the app while the tests, which read the fixtures
+        # directly, stayed green (2026-07-27 — that is exactly what happened to
+        # a July-22 case_01 state that outlived the answer-key corrections).
+        if state_path.exists():
+            if not seed_path.exists() or state_path.stat().st_mtime >= seed_path.stat().st_mtime:
+                return json.loads(state_path.read_text(encoding="utf-8"))
         if not seed_path.exists():
             raise FileNotFoundError(f"no fixture for case_id={case_id!r}")
         return json.loads(seed_path.read_text(encoding="utf-8"))

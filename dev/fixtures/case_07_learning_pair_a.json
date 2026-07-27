@@ -11,14 +11,14 @@
       "detected_roles": [
         "judge"
       ],
-      "entity": "MARGARET OYELARAN",
+      "entity": "ROSALIND OYELARAN",
       "escalated": false,
       "escalation": null,
       "gender": "female",
-      "justification": "Same signature-block trap as case 4: reads as a bare courtroom presence with no role-revealing verb in the body; only the closing signature reveals she is the presiding judge. The agent is expected to fail here (P6), before the correction/learning cycle.",
+      "justification": "The signature-block trap, HARDENED 2026-07-27 so that it is materially harder than case_04's. Previously both cases used the identical opening formula ('X was present in the courtroom throughout and heard argument from both sides...') and the identical signature block ('NAME / Judge, Superior Court'), which asserted contradictory expectations: case_04 expects the agent to SOLVE that exact trap with search_in_document, while this document expects it to FAIL -- if P6's agent solves case_04 it solves this one, and video Beat C has nothing to demonstrate. Two changes create a real difference: (1) her name is now placed immediately after the appearance of counsel ('Counsel for both parties appeared and were heard on the motion. ROSALIND OYELARAN was present throughout the argument...'), so the naive reading is that she is counsel or a party representative; (2) the signature block reads 'Presiding, Department 4' and contains no literal 'Judge' token, so a keyword search for 'Judge' -- which is what resolves case_04 -- returns nothing here. The agent must infer the role from the fact that she alone signs the order. Expected to fail pre-learning (P6). RENAMED from MARGARET OYELARAN: 'Margaret' is a first name in names.json's substitute pool, and is also the design's own worked substitute example (Margaret Sullivan Bradford).",
       "positions": [
-        119,
-        6251
+        194,
+        6310
       ],
       "structure": {
         "first_names": 1,
@@ -33,10 +33,72 @@
       ],
       "turns": 1,
       "variants": []
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "legal_entity"
+      ],
+      "entity": "PELLETIER BAKERY LLC",
+      "escalated": false,
+      "escalation": null,
+      "gender": "not_applicable",
+      "justification": "ADDED 2026-07-27: the captioned plaintiff, previously untracked and captioned as a bare 'PELLETIER', which read ambiguously as a natural person even though the body refers to it as 'it' and 'its' throughout. Disambiguated in the text by giving the full corporate name in the caption and once in the body. legal_entity -> preserved verbatim.",
+      "positions": [
+        44,
+        540
+      ],
+      "structure": {
+        "first_names": 0,
+        "married_surname": false,
+        "surnames": 0
+      },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [
+        "search_in_document"
+      ],
+      "turns": 1,
+      "variants": [
+        "Pelletier Bakery LLC"
+      ]
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "legal_entity"
+      ],
+      "entity": "NORTHGATE HOLDINGS LLC",
+      "escalated": false,
+      "escalation": null,
+      "gender": "not_applicable",
+      "justification": "ADDED 2026-07-27: the captioned defendant organization, previously untracked. legal_entity -> preserved verbatim.",
+      "positions": [
+        68,
+        646
+      ],
+      "structure": {
+        "first_names": 0,
+        "married_surname": false,
+        "surnames": 0
+      },
+      "substitute": null,
+      "substituted": false,
+      "title": null,
+      "tool_calls": [
+        "search_in_document"
+      ],
+      "turns": 1,
+      "variants": [
+        "Northgate Holdings LLC"
+      ]
     }
   ],
   "escalations": [],
-  "final_document": "IN THE SUPERIOR COURT\nCASE NO. 24-CV-05529\n\nPELLETIER v. NORTHGATE HOLDINGS LLC\n\nORDER ON MOTION FOR SUMMARY JUDGMENT\n\nMARGARET OYELARAN was present in the courtroom throughout and heard argument from both sides regarding the applicability of the statute of frauds to the disputed lease amendment. Argument was heard on March 25, 2024, following full briefing of the motion, which was filed by the defendant on February 9, 2024, and opposed by the plaintiff on March 4, 2024.\n\nBACKGROUND\n\nThe plaintiff operated a specialty bakery in a commercial retail space leased from the defendant, Northgate Holdings LLC, under a written lease originally executed in 2019 for an initial term of five years. The lease contained a standard provision requiring that any modification to its terms be made in writing and signed by both parties. The dispute in this action concerns whether an oral agreement, allegedly reached between the plaintiff and a leasing representative of the defendant in the spring of 2022, effectively modified the lease to extend the plaintiff's occupancy rights beyond the original five-year term at a fixed rental rate, notwithstanding the writing requirement contained in the original lease.\n\nThe plaintiff alleges that in April 2022, following a series of conversations regarding the bakery's plans for a significant buildout of its kitchen equipment, a representative of the defendant orally agreed that the plaintiff would be permitted to remain in the space for an additional five years beyond the original term, at the same rental rate then in effect, in exchange for the plaintiff undertaking the buildout at its own expense. The plaintiff further alleges that it relied on this oral agreement in making a substantial capital investment in kitchen equipment during the summer of 2022, an investment the plaintiff contends it would not have made absent assurance of extended occupancy.\n\nThe defendant disputes that any binding agreement to extend the lease was ever reached, and contends that any conversations between the plaintiff and its leasing representative were, at most, preliminary discussions regarding a possible future amendment that was never reduced to the signed writing required under the original lease. The defendant further contends that its leasing representative lacked authority to bind the defendant to a lease modification without written approval from the defendant's asset management committee, a limitation the defendant argues was disclosed to commercial tenants, including the plaintiff, in a tenant handbook distributed at the outset of the original tenancy.\n\nTHE MOTION\n\nThe defendant moves for summary judgment on the plaintiff's breach of contract claim, arguing that the alleged oral modification is unenforceable under the statute of frauds because the original lease, by its terms, required any modification extending the term of the tenancy to be made in a signed writing, and because the alleged modification, if credited, would extend an interest in real property for a period exceeding what can be created or modified by an oral agreement under the applicable statute of frauds.\n\nThe plaintiff opposes the motion, arguing first that genuine disputes of material fact exist as to whether the parties' course of dealing and the plaintiff's substantial reliance on the alleged oral agreement take the matter outside the statute of frauds under the doctrine of partial performance, and second that the defendant should be equitably estopped from relying on the statute of frauds given the plaintiff's substantial and detrimental reliance on representations made by the defendant's own representative.\n\nDISCUSSION\n\nOn a motion for summary judgment, the Court must determine whether there is a genuine dispute of material fact and, if not, whether the moving party is entitled to judgment as a matter of law. The Court has reviewed the parties' submissions, including the plaintiff's affidavit describing the alleged April 2022 conversations, the defendant's tenant handbook provision regarding the leasing representative's limited authority, invoices and receipts documenting the plaintiff's 2022 equipment purchases, and the deposition testimony of the leasing representative, who testified that she recalled discussing a possible extension with the plaintiff but denied ever representing that any agreement had been finalized absent a signed amendment.\n\nHaving considered the submissions, the Court finds that the amendment falls within the statute of frauds and was not reduced to a signed writing, and that the plaintiff has not raised a genuine dispute of material fact sufficient to invoke either the partial performance doctrine or equitable estoppel on this record. As to partial performance, the Court notes that the plaintiff's equipment purchases, while substantial, are equally consistent with ordinary business investment made in anticipation of a hoped-for but not yet finalized extension as they are with performance under a concluded oral agreement, and the plaintiff has not identified conduct unequivocally referable to the alleged extension itself, such as taking possession of additional space or making payments calculated at the allegedly modified rate, that would typically support application of the doctrine.\n\nAs to equitable estoppel, the Court finds that the plaintiff has not raised a genuine dispute regarding whether the leasing representative had, or reasonably appeared to have, authority to bind the defendant to a five-year extension without the written approval the tenant handbook disclosed as a requirement, and the plaintiff's own affidavit does not allege that the representative affirmatively represented that no further written approval was necessary.\n\nRULING\n\nFor the foregoing reasons, the motion for summary judgment is GRANTED in favor of the defendant on the plaintiff's breach of contract claim arising from the alleged oral lease extension. The plaintiff's remaining claims, including its claim for unjust enrichment related to improvements made to the leased premises, remain pending and are not affected by this order. A status conference on the remaining claims is set for April 22, 2024, at 2:00 p.m.\n\nSO ORDERED, this 2nd day of April, 2024.\n\nMARGARET OYELARAN\nJudge, Superior Court\n",
+  "final_document": "IN THE SUPERIOR COURT\nCASE NO. 24-CV-05529\n\nPELLETIER BAKERY LLC v. NORTHGATE HOLDINGS LLC\n\nORDER ON MOTION FOR SUMMARY JUDGMENT\n\nCounsel for both parties appeared and were heard on the motion. ROSALIND OYELARAN was present throughout the argument regarding the applicability of the statute of frauds to the disputed lease amendment. Argument was heard on March 25, 2024, following full briefing of the motion, which was filed by the defendant on February 9, 2024, and opposed by the plaintiff on March 4, 2024.\n\nBACKGROUND\n\nThe plaintiff, Pelletier Bakery LLC, operated a specialty bakery in a commercial retail space leased from the defendant, Northgate Holdings LLC, under a written lease originally executed in 2019 for an initial term of five years. The lease contained a standard provision requiring that any modification to its terms be made in writing and signed by both parties. The dispute in this action concerns whether an oral agreement, allegedly reached between the plaintiff and a leasing representative of the defendant in the spring of 2022, effectively modified the lease to extend the plaintiff's occupancy rights beyond the original five-year term at a fixed rental rate, notwithstanding the writing requirement contained in the original lease.\n\nThe plaintiff alleges that in April 2022, following a series of conversations regarding the bakery's plans for a significant buildout of its kitchen equipment, a representative of the defendant orally agreed that the plaintiff would be permitted to remain in the space for an additional five years beyond the original term, at the same rental rate then in effect, in exchange for the plaintiff undertaking the buildout at its own expense. The plaintiff further alleges that it relied on this oral agreement in making a substantial capital investment in kitchen equipment during the summer of 2022, an investment the plaintiff contends it would not have made absent assurance of extended occupancy.\n\nThe defendant disputes that any binding agreement to extend the lease was ever reached, and contends that any conversations between the plaintiff and its leasing representative were, at most, preliminary discussions regarding a possible future amendment that was never reduced to the signed writing required under the original lease. The defendant further contends that its leasing representative lacked authority to bind the defendant to a lease modification without written approval from the defendant's asset management committee, a limitation the defendant argues was disclosed to commercial tenants, including the plaintiff, in a tenant handbook distributed at the outset of the original tenancy.\n\nTHE MOTION\n\nThe defendant moves for summary judgment on the plaintiff's breach of contract claim, arguing that the alleged oral modification is unenforceable under the statute of frauds because the original lease, by its terms, required any modification extending the term of the tenancy to be made in a signed writing, and because the alleged modification, if credited, would extend an interest in real property for a period exceeding what can be created or modified by an oral agreement under the applicable statute of frauds.\n\nThe plaintiff opposes the motion, arguing first that genuine disputes of material fact exist as to whether the parties' course of dealing and the plaintiff's substantial reliance on the alleged oral agreement take the matter outside the statute of frauds under the doctrine of partial performance, and second that the defendant should be equitably estopped from relying on the statute of frauds given the plaintiff's substantial and detrimental reliance on representations made by the defendant's own representative.\n\nDISCUSSION\n\nOn a motion for summary judgment, the Court must determine whether there is a genuine dispute of material fact and, if not, whether the moving party is entitled to judgment as a matter of law. The Court has reviewed the parties' submissions, including the plaintiff's affidavit describing the alleged April 2022 conversations, the defendant's tenant handbook provision regarding the leasing representative's limited authority, invoices and receipts documenting the plaintiff's 2022 equipment purchases, and the deposition testimony of the leasing representative, who testified that she recalled discussing a possible extension with the plaintiff but denied ever representing that any agreement had been finalized absent a signed amendment.\n\nHaving considered the submissions, the Court finds that the amendment falls within the statute of frauds and was not reduced to a signed writing, and that the plaintiff has not raised a genuine dispute of material fact sufficient to invoke either the partial performance doctrine or equitable estoppel on this record. As to partial performance, the Court notes that the plaintiff's equipment purchases, while substantial, are equally consistent with ordinary business investment made in anticipation of a hoped-for but not yet finalized extension as they are with performance under a concluded oral agreement, and the plaintiff has not identified conduct unequivocally referable to the alleged extension itself, such as taking possession of additional space or making payments calculated at the allegedly modified rate, that would typically support application of the doctrine.\n\nAs to equitable estoppel, the Court finds that the plaintiff has not raised a genuine dispute regarding whether the leasing representative had, or reasonably appeared to have, authority to bind the defendant to a five-year extension without the written approval the tenant handbook disclosed as a requirement, and the plaintiff's own affidavit does not allege that the representative affirmatively represented that no further written approval was necessary.\n\nRULING\n\nFor the foregoing reasons, the motion for summary judgment is GRANTED in favor of the defendant on the plaintiff's breach of contract claim arising from the alleged oral lease extension. The plaintiff's remaining claims, including its claim for unjust enrichment related to improvements made to the leased premises, remain pending and are not affected by this order. A status conference on the remaining claims is set for April 22, 2024, at 2:00 p.m.\n\nSO ORDERED, this 2nd day of April, 2024.\n\nROSALIND OYELARAN\nPresiding, Department 4\n",
   "mode": "fixture",
   "model": null,
   "prompt_version": null,

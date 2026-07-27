@@ -30,6 +30,21 @@ PRECEDENCE = [
     "legal_entity", "institution",
 ]
 
+# Appendix A — the boundary index. Same P0 rationale as PRECEDENCE above: answer
+# keys must be checkable from day one, and "verdict agrees with role" is a B.6
+# invariant, not a Phase 2 nicety. core/rules.py (P2.1) implements the canonical
+# dominant_role()/should_substitute() on top of these two names rather than
+# redefining them. A key that disagrees with this is rejected by
+# validate_answer_key — the 2026-07-27 review found exactly that (an
+# expert_witness marked must-anonymize) surviving a fully green suite.
+BOUNDARY = PRECEDENCE.index("expert_witness")
+
+
+def role_verdict(role: str) -> str:
+    """The only verdict a given role may carry. Above the boundary -> substitute."""
+
+    return "must-anonymize" if PRECEDENCE.index(role) < BOUNDARY else "must-not-touch"
+
 GENDERS = {"female", "male", "not_applicable"}
 CONFIDENCES = {"high", "low"}
 VERDICTS = {"must-anonymize", "must-not-touch"}
@@ -38,6 +53,12 @@ ESCALATION_CATEGORIES = {
     "role_not_detected", "unknown_role", "max_turns",
 }
 STATUSES = {"processing", "in_review", "approved"}
+# Answer-key grading rules (expected_behavior.grading), added 2026-07-27. An
+# escalation case deliberately makes a role unresolvable from the text, so the
+# key's `role` records the resolution a human reaches, not a value the agent is
+# expected to produce; grading such an entity on role exactly would mark a
+# correctly-escalating agent wrong.
+GRADING_RULES = {"role_not_graded_when_escalated"}
 MODES = {"fixture", "mock", "replay", "live"}
 CLERK_ACTIONS = {None, "corrected", "undone", "added"}
 
@@ -158,6 +179,15 @@ def validate_answer_key_entity(entity: dict, index: int, multi_document: bool) -
     if role in ("legal_entity", "institution") and gender is not None and gender != "not_applicable":
         errors.append(f"{path}: legal_entity/institution must have gender='not_applicable'")
 
+    if role in PRECEDENCE and verdict in VERDICTS:
+        expected = role_verdict(role)
+        if verdict != expected:
+            side = "above" if expected == "must-anonymize" else "below"
+            errors.append(
+                f"{path}: role '{role}' sits {side} the BOUNDARY, so verdict must be "
+                f"'{expected}', got '{verdict}'"
+            )
+
     if multi_document:
         doc = entity.get("document")
         if doc not in ("a", "b"):
@@ -202,12 +232,75 @@ def validate_answer_key(data: dict) -> list[str]:
 
     behavior = _require(data, "expected_behavior", dict, errors, "root")
     if behavior is not None:
-        tool_calls = _require(behavior, "expected_tool_calls", list, errors, "root.expected_behavior")
-        if tool_calls is not None and not all(isinstance(t, str) for t in tool_calls):
-            errors.append("root.expected_behavior.expected_tool_calls: all entries must be strings")
-        _require(behavior, "escalations", int, errors, "root.expected_behavior")
+        _validate_expected_behavior(behavior, "root.expected_behavior", errors)
+
+        # Multi-document cases need per-document expectations: case_07's whole
+        # point is "A fails pre-learning, B passes post-learning", which a single
+        # document-agnostic block cannot express (entities[] got a 'document' tag
+        # in v1.7; expected_behavior did not). Added 2026-07-27.
+        if multi_document:
+            by_document = behavior.get("by_document")
+            if not isinstance(by_document, dict):
+                errors.append(
+                    "root.expected_behavior.by_document: multi-document case requires an object "
+                    "keyed by document tag"
+                )
+            else:
+                if set(by_document) != {"a", "b"}:
+                    errors.append(
+                        f"root.expected_behavior.by_document: expected keys {{'a', 'b'}}, "
+                        f"got {sorted(by_document)}"
+                    )
+                for tag, block in sorted(by_document.items()):
+                    sub_path = f"root.expected_behavior.by_document.{tag}"
+                    if not isinstance(block, dict):
+                        errors.append(f"{sub_path}: must be an object")
+                        continue
+                    _validate_expected_behavior(block, sub_path, errors)
+                    outcome = block.get("expected_outcome")
+                    if outcome is not None and not isinstance(outcome, str):
+                        errors.append(f"{sub_path}.expected_outcome: must be a string when present")
+        elif "by_document" in behavior:
+            errors.append(
+                "root.expected_behavior.by_document: only valid on a multi-document "
+                "(learning-pair) case"
+            )
 
     return errors
+
+
+def _validate_expected_behavior(behavior: dict, path: str, errors: list[str]) -> None:
+    """The expected_behavior block, shared by the root and each by_document entry."""
+
+    tool_calls = _require(behavior, "expected_tool_calls", list, errors, path)
+    if tool_calls is not None and not all(isinstance(t, str) for t in tool_calls):
+        errors.append(f"{path}.expected_tool_calls: all entries must be strings")
+
+    escalations = _require(behavior, "escalations", int, errors, path)
+
+    # Optional, added 2026-07-27: naming the categories makes an escalation case
+    # gradeable on the escalation itself rather than on a role the document is
+    # deliberately built to leave unresolvable (case_05).
+    categories = behavior.get("escalation_categories")
+    if categories is not None:
+        if not isinstance(categories, list):
+            errors.append(f"{path}.escalation_categories: must be a list when present")
+        else:
+            for category in categories:
+                if category not in ESCALATION_CATEGORIES:
+                    errors.append(
+                        f"{path}.escalation_categories: '{category}' not in "
+                        f"{sorted(ESCALATION_CATEGORIES)}"
+                    )
+            if isinstance(escalations, int) and len(categories) != escalations:
+                errors.append(
+                    f"{path}.escalation_categories: {len(categories)} categories listed but "
+                    f"escalations={escalations}"
+                )
+
+    grading = behavior.get("grading")
+    if grading is not None and grading not in GRADING_RULES:
+        errors.append(f"{path}.grading: '{grading}' not in {sorted(GRADING_RULES)}")
 
 
 def validate_results_artifact(data: dict) -> list[str]:

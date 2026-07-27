@@ -104,13 +104,20 @@ def test_undo_htmx_action_reverts_role(client):
 
 @pytest.mark.ui
 def test_add_entity_htmx_action_creates_pending_card(client):
+    # Offset derived from the fixture, not hardcoded — see the note on
+    # selection_in() in test_review_service.py.
+    document = review.FixtureReviewService().load("case_01_happy_path")["final_document"]
+    selection = "Assistant District Attorney"
+    start = document.find(selection)
+    assert start != -1
+
     response = client.post(
         "/review/case_01_happy_path/add_entity",
-        data={"text": "Officer T. Kowalski", "start": "1886"},
+        data={"text": selection, "start": str(start)},
     )
     assert response.status_code == 200
     body = response.get_data(as_text=True)
-    assert "Officer T. Kowalski" in body
+    assert selection in body
     assert 'chip--pending' in body
 
 

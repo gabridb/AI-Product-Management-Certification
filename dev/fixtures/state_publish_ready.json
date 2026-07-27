@@ -1,5 +1,5 @@
 {
-  "approved_at": "2026-07-19T09:15:00Z",
+  "approved_at": "2026-07-19T00:00:00Z",
   "approved_by": "clerk.demo",
   "case_id": "state_publish_ready",
   "commit": "fixture-seed",
@@ -8,50 +8,119 @@
     {
       "clerk_action": null,
       "confidence": "high",
-      "detected_roles": ["defendant"],
+      "detected_roles": [
+        "defendant"
+      ],
       "entity": "MICHAEL ANTHONY REYES",
       "escalated": false,
       "escalation": null,
       "gender": "male",
-      "justification": "Full canonical form appears once in the opening paragraph; two more mentions as MICHAEL REYES in the body; closes as Mr. Reyes. 4 mentions, 3 distinct surface forms.",
-      "positions": [66, 2496, 2951, 7257],
-      "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
+      "justification": "Full canonical form appears once in the case caption; two more mentions as MICHAEL REYES in the body; closes as Mr. Reyes. 4 mentions, 3 distinct surface forms.",
+      "positions": [
+        66,
+        2496,
+        2949,
+        7245
+      ],
+      "structure": {
+        "first_names": 2,
+        "married_surname": false,
+        "surnames": 1
+      },
       "substitute": "Richard Bradford",
       "substituted": true,
       "title": "Mr.",
       "tool_calls": [],
       "turns": 1,
-      "variants": ["MICHAEL REYES", "Mr. Reyes"]
+      "variants": [
+        "MICHAEL REYES",
+        "Mr. Reyes"
+      ]
     },
     {
       "clerk_action": null,
       "confidence": "high",
-      "detected_roles": ["expert_witness"],
+      "detected_roles": [
+        "witness"
+      ],
+      "entity": "MARCUS KOWALSKI",
+      "escalated": false,
+      "escalation": null,
+      "gender": "male",
+      "justification": "The arresting officer, who testified at the suppression hearing -- a testifying fact witness, so 'witness' (above the BOUNDARY) applies with no need for a public-official role that PRECEDENCE does not have. Tracked as of 2026-07-27: he was previously left untracked as 'color', which made this case's expected escalations=0 unachievable (a real Agent 1 detects a name mentioned 9 times, and Agent 2 would have had no role for it -> unknown_role escalation). Named in full once ('Officer MARCUS KOWALSKI'); every later mention is the 'Officer Kowalski' variant, twice in the possessive. Also supplies case_01's must-anonymize side of the boundary for a role other than 'defendant', which the incorrect expert_witness verdict used to supply.",
+      "positions": [
+        1893,
+        2073,
+        2361,
+        2514,
+        2927,
+        3192,
+        3384,
+        4720,
+        5814
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": "Thomas Ashford",
+      "substituted": true,
+      "title": "Officer",
+      "tool_calls": [],
+      "turns": 1,
+      "variants": [
+        "Officer Kowalski"
+      ]
+    },
+    {
+      "clerk_action": null,
+      "confidence": "high",
+      "detected_roles": [
+        "expert_witness"
+      ],
       "entity": "ADRIAN FOSS",
       "escalated": false,
       "escalation": null,
       "gender": "male",
-      "justification": "Reopened decision (2026-07-22): case_01 now carries one named entity per each of a handful of principal PRECEDENCE roles, not just the defendant, so the happy path also demonstrates the must-anonymize side of the boundary for a role other than 'defendant'. Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays [].",
-      "positions": [3532, 3883],
-      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
-      "substitute": "Thomas Ashford",
-      "substituted": true,
+      "justification": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays [].",
+      "positions": [
+        3528,
+        3876
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
+      "substitute": null,
+      "substituted": false,
       "title": "Dr.",
       "tool_calls": [],
       "turns": 1,
-      "variants": ["Dr. Foss"]
+      "variants": [
+        "Dr. Foss"
+      ]
     },
     {
       "clerk_action": null,
       "confidence": "high",
-      "detected_roles": ["judge"],
+      "detected_roles": [
+        "judge"
+      ],
       "entity": "RENATA IBARRA",
       "escalated": false,
       "escalation": null,
       "gender": "female",
-      "justification": "Reopened decision (2026-07-22): named plainly in the opening sentence ('presided over by Judge RENATA IBARRA') -- unlike case_04's signature-only reveal, this is resolvable with zero tool calls. Demonstrates a must-not-touch role in the same happy-path document as the must-anonymize defendant/expert.",
-      "positions": [187],
-      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "justification": "Named plainly in the opening sentence ('presided over by Judge RENATA IBARRA') -- unlike case_04's signature-only reveal, this is resolvable with zero tool calls. Demonstrates a must-not-touch role in the same happy-path document as the must-anonymize defendant and witness.",
+      "positions": [
+        187
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
       "substitute": null,
       "substituted": false,
       "title": "Judge",
@@ -62,14 +131,22 @@
     {
       "clerk_action": null,
       "confidence": "high",
-      "detected_roles": ["lawyer"],
+      "detected_roles": [
+        "lawyer"
+      ],
       "entity": "GORDON WHITLOCK",
       "escalated": false,
       "escalation": null,
       "gender": "male",
-      "justification": "Reopened decision (2026-07-22): defense counsel, named once in the opening sentence ('represented by defense counsel GORDON WHITLOCK'). Role stated in the same clause as the name, zero tool calls.",
-      "positions": [352],
-      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "justification": "Defense counsel, named once in the opening paragraph ('represented by defense counsel GORDON WHITLOCK'). Role stated in the same clause as the name, zero tool calls. title=null because no honorific precedes the name in the text; 'defense counsel' is a role designation, not a title (same convention as ELENA VOSS below).",
+      "positions": [
+        352
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
       "substitute": null,
       "substituted": false,
       "title": null,
@@ -80,14 +157,22 @@
     {
       "clerk_action": null,
       "confidence": "high",
-      "detected_roles": ["prosecutor"],
-      "entity": "ELENA MARSH",
+      "detected_roles": [
+        "prosecutor"
+      ],
+      "entity": "ELENA VOSS",
       "escalated": false,
       "escalation": null,
       "gender": "female",
-      "justification": "Reopened decision (2026-07-22): the State's attorney, named once in the opening sentence ('represented by Assistant District Attorney ELENA MARSH'). Role stated in the same clause as the name, zero tool calls.",
-      "positions": [430],
-      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "justification": "The State's attorney, named once in the opening paragraph ('represented by Assistant District Attorney ELENA VOSS'). Role stated in the same clause as the name, zero tool calls. RENAMED 2026-07-27 from ELENA MARSH: 'Marsh' is a surname in names.json's substitute pool, so a preserved real name would have been token-identical to a fabricated substitute.",
+      "positions": [
+        430
+      ],
+      "structure": {
+        "first_names": 1,
+        "married_surname": false,
+        "surnames": 1
+      },
       "substitute": null,
       "substituted": false,
       "title": null,
@@ -97,7 +182,7 @@
     }
   ],
   "escalations": [],
-  "final_document": "IN THE SUPERIOR COURT OF THE STATE\nCASE NO. 24-CV-01187\n\nSTATE v. Richard Bradford\n\nMEMORANDUM AND ORDER ON MOTION TO SUPPRESS\n\nThis matter comes before the Court, presided over by Judge RENATA IBARRA, on the motion of the defendant to suppress evidence obtained during a traffic stop on March 3, 2024. The defendant was represented by defense counsel GORDON WHITLOCK, and the State was represented by Assistant District Attorney ELENA MARSH. The motion was filed on April 9, 2024, briefed by both parties, and argued at a hearing held on May 14, 2024. Having considered the written submissions, the testimony offered at the hearing, the dashboard camera footage entered into evidence as State's Exhibit 1, and the arguments of counsel, the Court now sets forth its findings of fact and conclusions of law.\n\nBACKGROUND\n\nThe defendant is thirty-four years old and has lived in this county for the past eleven years. He is employed as a shift supervisor at a regional distribution warehouse, a position he has held for approximately six years, and he has no prior criminal history in this jurisdiction. He is the primary caregiver for his two children, ages nine and twelve, and he coaches a youth recreational soccer league on weekends during the fall season. According to the pretrial services report prepared in connection with this matter, he has resided at the same address for the past four years and has maintained continuous employment throughout that period. None of these background facts bear directly on the legal question presented, but the Court recites them because defense counsel raised them in support of the argument that the defendant had strong and stable ties to the community and no motive to behave in a manner that would justify prolonged investigative detention.\n\nFINDINGS OF FACT\n\nThe record reflects that on the night in question, at approximately 11:40 p.m., Officer T. Kowalski was on routine patrol along Route 9 near its intersection with Millbrook Avenue when he observed a vehicle traveling with a nonfunctioning rear license plate light. Officer Kowalski testified that he activated his emergency lights and initiated a traffic stop at that time. The vehicle pulled into the parking lot of a closed hardware store approximately two hundred feet from the point at which the lights were activated.\n\nUpon approaching the vehicle, Officer Kowalski requested the driver's license, registration, and proof of insurance. The driver was identified through his license as Richard Bradford. Officer Kowalski testified that while speaking with the defendant through the open driver's side window, he detected what he described as the odor of an alcoholic beverage emanating from the interior of the vehicle. He further testified that the defendant's eyes appeared bloodshot and that the defendant's speech was, in his words, \"slightly slower than normal conversational pace.\"\n\nBased on these observations, Officer Kowalski asked Richard Bradford to exit the vehicle to perform a series of field sobriety exercises. He complied without objection. During the pat-down that preceded the field sobriety exercises, conducted for officer safety pursuant to departmental policy, Officer Kowalski felt an object in the defendant's jacket pocket that he could not immediately identify by touch. He asked the defendant what the object was, and the defendant did not respond. Officer Kowalski then removed the object, which was later determined to be the item that is the subject of the State's case.\n\nThe defense called Thomas Ashford, an accident-reconstruction and lighting expert, who testified that the license plate light on vehicles of the same make and model as the defendant's frequently fails due to a known wiring defect, and that such failures are not always apparent to the vehicle's owner because the light in question is not visible from the driver's seat. Dr. Ashford further testified, based on his review of the dashboard footage, that the plate light appeared to be flickering intermittently rather than fully extinguished, though he conceded on cross-examination that intermittent flickering would still constitute a defective equipment violation under a plain reading of the relevant traffic code.\n\nThe Court also reviewed the dashboard camera footage submitted by the State frame by frame. The footage confirms that the stop occurred at 11:41 p.m., that the defendant's vehicle came to a stop without any erratic movement, and that the defendant was cooperative throughout the initial portion of the encounter. The footage does not have audio for the first forty seconds due to a known equipment delay disclosed by the State's evidence custodian, after which audio begins and largely corroborates Officer Kowalski's account of the exchange, including the request for the defendant to exit the vehicle.\n\nDISCUSSION\n\nThe defendant argues that the initial stop was not supported by reasonable suspicion because the malfunctioning plate light was, in his account, an equipment failure of which he was unaware and therefore not a violation attributable to him, and that even if the initial stop was valid, its duration and scope exceeded what was reasonably necessary to address the equipment issue, rendering the subsequent pat-down and seizure unlawful. The State responds that an officer's reasonable, good-faith observation of an apparent equipment violation is sufficient to justify a stop regardless of the vehicle owner's subjective awareness of the defect, and that the officer's subsequent observations concerning the odor of alcohol and the defendant's demeanor independently justified extending the detention to conduct field sobriety exercises, which in turn justified the protective pat-down.\n\nHaving weighed the testimony, the exhibits, and the arguments of counsel, the Court finds Officer Kowalski's testimony regarding his initial observation of the equipment violation to be credible and corroborated by the dashboard footage, which shows visible irregularity in the plate light's illumination. The Court further finds that the officer's testimony regarding the odor of alcohol and the defendant's physical presentation, while necessarily subjective, was not contradicted by any evidence in the record and is entitled to weight. The Court therefore concludes that both the initial stop and the subsequent extension of the detention to conduct field sobriety exercises were supported by specific and articulable facts sufficient to satisfy the applicable constitutional standard.\n\nAs to the pat-down itself, the Court finds that it was conducted consistent with settled principles governing protective searches incident to a lawful investigative detention, and that the officer's inability to immediately identify the object by touch, combined with the defendant's silence when asked about it, did not render the subsequent removal and inspection of the object unlawful under the circumstances presented.\n\nCONCLUSION\n\nUpon review of the testimony and the dashboard camera footage submitted by the State, the Court finds that the stop was supported by reasonable suspicion and that the subsequent detention and search were lawful in scope and duration.\n\nFor the foregoing reasons, the motion to suppress filed by Mr. Bradford is DENIED. The matter is set for a status conference on June 18, 2024, at which time a trial date will be scheduled if the parties have not resolved the matter by other means.\n\nSO ORDERED.\n",
+  "final_document": "IN THE SUPERIOR COURT OF THE STATE\nCASE NO. 24-CV-01187\n\nSTATE v. Richard Bradford\n\nMEMORANDUM AND ORDER ON MOTION TO SUPPRESS\n\nThis matter comes before the Court, presided over by Judge RENATA IBARRA, on the motion of the defendant to suppress evidence obtained during a traffic stop on March 3, 2024. The defendant was represented by defense counsel GORDON WHITLOCK, and the State was represented by Assistant District Attorney ELENA VOSS. The motion was filed on April 9, 2024, briefed by both parties, and argued at a hearing held on May 14, 2024. Having considered the written submissions, the testimony offered at the hearing, the dashboard camera footage entered into evidence as State's Exhibit 1, and the arguments of counsel, the Court now sets forth its findings of fact and conclusions of law.\n\nBACKGROUND\n\nThe defendant is thirty-four years old and has lived in this county for the past eleven years. He is employed as a shift supervisor at a regional distribution warehouse, a position he has held for approximately six years, and he has no prior criminal history in this jurisdiction. He is the primary caregiver for his two children, ages nine and twelve, and he coaches a youth recreational soccer league on weekends during the fall season. According to the pretrial services report prepared in connection with this matter, he has resided at the same address for the past four years and has maintained continuous employment throughout that period. None of these background facts bear directly on the legal question presented, but the Court recites them because defense counsel raised them in support of the argument that the defendant had strong and stable ties to the community and no motive to behave in a manner that would justify prolonged investigative detention.\n\nFINDINGS OF FACT\n\nThe record reflects that on the night in question, at approximately 11:40 p.m., Officer Thomas Ashford was on routine patrol along Route 9 near its intersection with Millbrook Avenue when he observed a vehicle traveling with a nonfunctioning rear license plate light. Officer Ashford testified that he activated his emergency lights and initiated a traffic stop at that time. The vehicle pulled into the parking lot of a closed hardware store approximately two hundred feet from the point at which the lights were activated.\n\nUpon approaching the vehicle, Officer Ashford requested the driver's license, registration, and proof of insurance. The driver was identified through his license as Richard Bradford. Officer Ashford testified that while speaking with the defendant through the open driver's side window, he detected what he described as the odor of an alcoholic beverage emanating from the interior of the vehicle. He further testified that the defendant's eyes appeared bloodshot and that the defendant's speech was, in his words, \"slightly slower than normal conversational pace.\"\n\nBased on these observations, Officer Ashford asked Richard Bradford to exit the vehicle to perform a series of field sobriety exercises. He complied without objection. During the pat-down that preceded the field sobriety exercises, conducted for officer safety pursuant to departmental policy, Officer Ashford felt an object in the defendant's jacket pocket that he could not immediately identify by touch. He asked the defendant what the object was, and the defendant did not respond. Officer Ashford then removed the object, which was later determined to be the item that is the subject of the State's case.\n\nThe defense called ADRIAN FOSS, an accident-reconstruction and lighting expert, who testified that the license plate light on vehicles of the same make and model as the defendant's frequently fails due to a known wiring defect, and that such failures are not always apparent to the vehicle's owner because the light in question is not visible from the driver's seat. Dr. Foss further testified, based on his review of the dashboard footage, that the plate light appeared to be flickering intermittently rather than fully extinguished, though he conceded on cross-examination that intermittent flickering would still constitute a defective equipment violation under a plain reading of the relevant traffic code.\n\nThe Court also reviewed the dashboard camera footage submitted by the State frame by frame. The footage confirms that the stop occurred at 11:41 p.m., that the defendant's vehicle came to a stop without any erratic movement, and that the defendant was cooperative throughout the initial portion of the encounter. The footage does not have audio for the first forty seconds due to a known equipment delay disclosed by the State's evidence custodian, after which audio begins and largely corroborates Officer Ashford's account of the exchange, including the request for the defendant to exit the vehicle.\n\nDISCUSSION\n\nThe defendant argues that the initial stop was not supported by reasonable suspicion because the malfunctioning plate light was, in his account, an equipment failure of which he was unaware and therefore not a violation attributable to him, and that even if the initial stop was valid, its duration and scope exceeded what was reasonably necessary to address the equipment issue, rendering the subsequent pat-down and seizure unlawful. The State responds that an officer's reasonable, good-faith observation of an apparent equipment violation is sufficient to justify a stop regardless of the vehicle owner's subjective awareness of the defect, and that the officer's subsequent observations concerning the odor of alcohol and the defendant's demeanor independently justified extending the detention to conduct field sobriety exercises, which in turn justified the protective pat-down.\n\nHaving weighed the testimony, the exhibits, and the arguments of counsel, the Court finds Officer Ashford's testimony regarding his initial observation of the equipment violation to be credible and corroborated by the dashboard footage, which shows visible irregularity in the plate light's illumination. The Court further finds that the officer's testimony regarding the odor of alcohol and the defendant's physical presentation, while necessarily subjective, was not contradicted by any evidence in the record and is entitled to weight. The Court therefore concludes that both the initial stop and the subsequent extension of the detention to conduct field sobriety exercises were supported by specific and articulable facts sufficient to satisfy the applicable constitutional standard.\n\nAs to the pat-down itself, the Court finds that it was conducted consistent with settled principles governing protective searches incident to a lawful investigative detention, and that the officer's inability to immediately identify the object by touch, combined with the defendant's silence when asked about it, did not render the subsequent removal and inspection of the object unlawful under the circumstances presented.\n\nCONCLUSION\n\nUpon review of the testimony and the dashboard camera footage submitted by the State, the Court finds that the stop was supported by reasonable suspicion and that the subsequent detention and search were lawful in scope and duration.\n\nFor the foregoing reasons, the motion to suppress filed by Mr. Bradford is DENIED. The matter is set for a status conference on June 18, 2024, at which time a trial date will be scheduled if the parties have not resolved the matter by other means.\n\nSO ORDERED.\n",
   "mode": "fixture",
   "model": null,
   "prompt_version": null,

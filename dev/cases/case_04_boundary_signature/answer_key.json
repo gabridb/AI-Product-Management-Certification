@@ -4,7 +4,7 @@
   "doc_id": "case_04_boundary_signature",
   "entities": [
     {
-      "canonical": "RICHARD HARTLEY",
+      "canonical": "MALCOLM HARTLEY",
       "variants": [],
       "verdict": "must-not-touch",
       "role": "judge",
@@ -12,7 +12,29 @@
       "gender": "male",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": null,
-      "note": "In the body he is a bare name in the courtroom with no role-revealing verb; only the closing signature block ('Judge, Superior Court') reveals he is the presiding judge who signs the order. Video demo Beat A."
+      "note": "In the body he is a bare name in the courtroom with no role-revealing verb; only the closing signature block ('Judge, Superior Court') reveals he is the presiding judge who signs the order. The literal token 'Judge' is present in that signature block, which is what makes this trap resolvable by search_in_document -- deliberately easier than case_07's pair, whose signature blocks read 'Presiding, Department N' with no 'Judge' token at all (see that case's key). Video demo Beat A. RENAMED 2026-07-27 from RICHARD HARTLEY: 'Richard' is a first name in names.json's substitute pool. role_dependent=true because a plausible misread (a party or witness present in the courtroom) puts him above the BOUNDARY and over-redacts the signing judge."
+    },
+    {
+      "canonical": "ELLIS CARTWRIGHT",
+      "variants": [],
+      "verdict": "must-anonymize",
+      "role": "plaintiff",
+      "role_dependent": false,
+      "gender": "male",
+      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned plaintiff was previously absent from this key, which meant the key blessed leaving a party's surname in the published document -- and, worse, made the leak undetectable, since evaluate.py's leak rate is measured over the key's own must_anonymize set (plan section on metrics). Named in the caption and again in the testimony section ('ELLIS CARTWRIGHT testified that he first became aware...'), which also fixes gender: previously the plaintiff was pronoun-identified but never named, so gender was resolvable while the entity was not. plaintiff sits above the BOUNDARY -> must-anonymize. Role is stated by the caption position and the body verb, so no tool call is needed for this entity."
+    },
+    {
+      "canonical": "DELACROIX FARMS LLC",
+      "variants": ["Delacroix Farms LLC"],
+      "verdict": "must-not-touch",
+      "role": "legal_entity",
+      "role_dependent": false,
+      "gender": "not_applicable",
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned defendant organization, previously untracked. legal_entity sits below the BOUNDARY -> preserved verbatim. This restores the legal-entity boundary coverage that PROGRESS.md recorded as lost when case_03 was reassigned to the self-represented-lawyer scenario -- the corporate-suffix signal ('LLC') and role_dependent=false are exercised again here, without needing a dedicated case. Appears once in the ALL-CAPS caption and twice in title case in the body."
     }
   ],
   "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }

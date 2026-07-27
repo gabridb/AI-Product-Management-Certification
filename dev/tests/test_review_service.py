@@ -18,12 +18,61 @@ def service(tmp_path):
     return review.FixtureReviewService(state_dir=tmp_path)
 
 
+def substitute_of(service, case_id: str, canonical: str) -> str:
+    """Read an entity's assigned substitute from the fixture rather than
+    hardcoding it. pick_substitute() runs off a counter shared across the whole
+    generation pass (Appendix G.3), so every assignment downstream of a change
+    to any earlier case shifts — hardcoded names have broken this suite three
+    times now (2026-07-21, 2026-07-22, 2026-07-27)."""
+
+    entity = next(
+        e for e in service.load(case_id)["entities"] if e["entity"] == canonical
+    )
+    return entity["substitute"]
+
+
+def selection_in(service, case_id: str, needle: str) -> tuple[str, int]:
+    """A (text, offset) pair for a real string in the case's final_document, for
+    exercising the clerk's add-missed-entity selection without a hardcoded offset."""
+
+    document = service.load(case_id)["final_document"]
+    offset = document.find(needle)
+    assert offset != -1, f"{needle!r} not found in {case_id}'s final_document"
+    return needle, offset
+
+
 @pytest.mark.unit
 def test_load_returns_fixture_content(service):
     state = service.load("case_01_happy_path")
     assert state["case_id"] == "case_01_happy_path"
     assert state["entities"][0]["entity"] == "MICHAEL ANTHONY REYES"
     assert state["entities"][0]["substitute"] == "Richard Bradford"
+
+
+@pytest.mark.unit
+def test_stale_review_state_older_than_its_fixture_is_discarded(service, tmp_path):
+    """A persisted mutation from an earlier session must not shadow a fixture
+    that has since been regenerated. Found 2026-07-27: a July-22 scratch state
+    for case_01 survived the answer-key corrections and made the running app
+    serve the pre-fix data (an anonymized expert witness, a renamed prosecutor)
+    while every test passed, because the tests read dev/fixtures/ directly."""
+
+    import os
+    import time
+
+    state = service.load("case_01_happy_path")
+    state["entities"][0]["clerk_action"] = "corrected"
+    service._write("case_01_happy_path", state)
+    assert service.load("case_01_happy_path")["entities"][0]["clerk_action"] == "corrected"
+
+    # the fixture is regenerated after that mutation was persisted
+    fixture = service._seed_path("case_01_happy_path")
+    now = time.time()
+    os.utime(service._state_path("case_01_happy_path"), (now - 100, now - 100))
+    os.utime(fixture, (now, now))
+
+    reloaded = service.load("case_01_happy_path")
+    assert reloaded["entities"][0]["clerk_action"] is None
 
 
 @pytest.mark.unit
@@ -54,7 +103,7 @@ def test_correct_role_updates_entity_and_persists(service):
     assert entity["detected_roles"] == ["family_member"]
     assert entity["clerk_action"] == "corrected"
     # already must-anonymize before and after -> substitute is preserved, not cleared
-    assert entity["substitute"] == "Patricia Ellison"
+    assert entity["substitute"] == substitute_of(service, "case_06_correction", "DOROTHY MAE PRESTON")
     assert entity["substituted"] is True
 
     # mutation persisted: a fresh service instance pointed at the same state_dir sees it
@@ -81,7 +130,7 @@ def test_undo_reverts_last_correction(service):
     entity = state["entities"][0]
     assert entity["detected_roles"] == ["witness"]
     assert entity["clerk_action"] == "undone"
-    assert entity["substitute"] == "Patricia Ellison"
+    assert entity["substitute"] == substitute_of(service, "case_06_correction", "DOROTHY MAE PRESTON")
 
 
 @pytest.mark.unit
@@ -94,12 +143,13 @@ def test_undo_without_prior_correction_is_noop_on_role(service):
 
 @pytest.mark.unit
 def test_add_entity_creates_pending_card(service):
-    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1886])
+    text, offset = selection_in(service, "case_01_happy_path", "Assistant District Attorney")
+    state = service.add_entity("case_01_happy_path", text, [offset])
     added = [e for e in state["entities"] if e["clerk_action"] == "added"]
     assert len(added) == 1
     entity = added[0]
-    assert entity["entity"] == "Officer T. Kowalski"
-    assert entity["positions"] == [1886]
+    assert entity["entity"] == text
+    assert entity["positions"] == [offset]
     assert entity["detected_roles"] == []
     assert entity["substituted"] is False
     assert entity["confidence"] == "low"
@@ -168,10 +218,11 @@ def test_present_buckets_escalation_triad_with_colors():
 
 @pytest.mark.unit
 def test_present_pending_bucket_for_added_entity(service):
-    state = service.add_entity("case_01_happy_path", "Officer T. Kowalski", [1886])
+    text, offset = selection_in(service, "case_01_happy_path", "Assistant District Attorney")
+    state = service.add_entity("case_01_happy_path", text, [offset])
     view = review.present(state)
     assert len(view["pending"]) == 1
-    assert view["pending"][0]["entity"] == "Officer T. Kowalski"
+    assert view["pending"][0]["entity"] == text
 
 
 @pytest.mark.unit

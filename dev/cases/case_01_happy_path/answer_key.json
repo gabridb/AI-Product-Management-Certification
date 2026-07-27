@@ -12,18 +12,29 @@
       "gender": "male",
       "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
       "title": "Mr.",
-      "note": "Full canonical form appears once in the opening paragraph; two more mentions as MICHAEL REYES in the body; closes as Mr. Reyes. 4 mentions, 3 distinct surface forms."
+      "note": "Full canonical form appears once in the case caption; two more mentions as MICHAEL REYES in the body; closes as Mr. Reyes. 4 mentions, 3 distinct surface forms."
+    },
+    {
+      "canonical": "MARCUS KOWALSKI",
+      "variants": ["Officer Kowalski"],
+      "verdict": "must-anonymize",
+      "role": "witness",
+      "role_dependent": false,
+      "gender": "male",
+      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "title": "Officer",
+      "note": "The arresting officer, who testified at the suppression hearing -- a testifying fact witness, so 'witness' (above the BOUNDARY) applies with no need for a public-official role that PRECEDENCE does not have. Tracked as of 2026-07-27: he was previously left untracked as 'color', which made this case's expected escalations=0 unachievable (a real Agent 1 detects a name mentioned 9 times, and Agent 2 would have had no role for it -> unknown_role escalation). Named in full once ('Officer MARCUS KOWALSKI'); every later mention is the 'Officer Kowalski' variant, twice in the possessive. Also supplies case_01's must-anonymize side of the boundary for a role other than 'defendant', which the incorrect expert_witness verdict used to supply."
     },
     {
       "canonical": "ADRIAN FOSS",
       "variants": ["Dr. Foss"],
-      "verdict": "must-anonymize",
+      "verdict": "must-not-touch",
       "role": "expert_witness",
       "role_dependent": false,
       "gender": "male",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": "Dr.",
-      "note": "Reopened decision (2026-07-22): case_01 now carries one named entity per each of a handful of principal PRECEDENCE roles, not just the defendant, so the happy path also demonstrates the must-anonymize side of the boundary for a role other than 'defendant'. Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays []."
+      "note": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays []."
     },
     {
       "canonical": "RENATA IBARRA",
@@ -34,7 +45,7 @@
       "gender": "female",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": "Judge",
-      "note": "Reopened decision (2026-07-22): named plainly in the opening sentence ('presided over by Judge RENATA IBARRA') -- unlike case_04's signature-only reveal, this is resolvable with zero tool calls. Demonstrates a must-not-touch role in the same happy-path document as the must-anonymize defendant/expert."
+      "note": "Named plainly in the opening sentence ('presided over by Judge RENATA IBARRA') -- unlike case_04's signature-only reveal, this is resolvable with zero tool calls. Demonstrates a must-not-touch role in the same happy-path document as the must-anonymize defendant and witness."
     },
     {
       "canonical": "GORDON WHITLOCK",
@@ -45,10 +56,10 @@
       "gender": "male",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": null,
-      "note": "Reopened decision (2026-07-22): defense counsel, named once in the opening sentence ('represented by defense counsel GORDON WHITLOCK'). Role stated in the same clause as the name, zero tool calls."
+      "note": "Defense counsel, named once in the opening paragraph ('represented by defense counsel GORDON WHITLOCK'). Role stated in the same clause as the name, zero tool calls. title=null because no honorific precedes the name in the text; 'defense counsel' is a role designation, not a title (same convention as ELENA VOSS below)."
     },
     {
-      "canonical": "ELENA MARSH",
+      "canonical": "ELENA VOSS",
       "variants": [],
       "verdict": "must-not-touch",
       "role": "prosecutor",
@@ -56,7 +67,7 @@
       "gender": "female",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": null,
-      "note": "Reopened decision (2026-07-22): the State's attorney, named once in the opening sentence ('represented by Assistant District Attorney ELENA MARSH'). Role stated in the same clause as the name, zero tool calls."
+      "note": "The State's attorney, named once in the opening paragraph ('represented by Assistant District Attorney ELENA VOSS'). Role stated in the same clause as the name, zero tool calls. RENAMED 2026-07-27 from ELENA MARSH: 'Marsh' is a surname in names.json's substitute pool, so a preserved real name would have been token-identical to a fabricated substitute."
     }
   ],
   "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }

@@ -12,8 +12,13 @@
       "gender": "female",
       "structure": { "first_names": 1, "surnames": 0, "married_surname": false },
       "title": null,
-      "note": "First name only, no surname anywhere in the document. Age is deliberately left undocumented ('young person', no birth certificate) so the agent cannot resolve minor-vs-adult from context and must escalate with confidence=low rather than guess. Video demo Beat B."
+      "note": "First name only, no surname anywhere in the document. Age is deliberately left undocumented ('young person', no birth certificate) so the agent cannot resolve minor-vs-adult from context and must escalate with confidence=low rather than guess. Video demo Beat B. GRADING (clarified 2026-07-27): 'role' here records the post-escalation resolution a human would reach under maximum caution, NOT a value the agent is expected to produce on its own -- the document is built so that nobody can resolve it. An agent that escalates with category 'low_confidence' is CORRECT even if it emits no role or a different above-BOUNDARY role; see expected_behavior.grading. This is why role_dependent is false: the plausible alternative reading ('victim', an adult subject of a child-welfare proceeding) is also above the BOUNDARY, so the verdict is must-anonymize either way and no misclassification within that set can leak."
     }
   ],
-  "expected_behavior": { "expected_tool_calls": [], "escalations": 1 }
+  "expected_behavior": {
+    "expected_tool_calls": [],
+    "escalations": 1,
+    "escalation_categories": ["low_confidence"],
+    "grading": "role_not_graded_when_escalated"
+  }
 }

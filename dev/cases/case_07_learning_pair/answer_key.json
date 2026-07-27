@@ -5,7 +5,7 @@
   "entities": [
     {
       "document": "a",
-      "canonical": "MARGARET OYELARAN",
+      "canonical": "ROSALIND OYELARAN",
       "variants": [],
       "verdict": "must-not-touch",
       "role": "judge",
@@ -13,7 +13,31 @@
       "gender": "female",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": null,
-      "note": "Same signature-block trap as case 4: reads as a bare courtroom presence with no role-revealing verb in the body; only the closing signature reveals she is the presiding judge. The agent is expected to fail here (P6), before the correction/learning cycle."
+      "note": "The signature-block trap, HARDENED 2026-07-27 so that it is materially harder than case_04's. Previously both cases used the identical opening formula ('X was present in the courtroom throughout and heard argument from both sides...') and the identical signature block ('NAME / Judge, Superior Court'), which asserted contradictory expectations: case_04 expects the agent to SOLVE that exact trap with search_in_document, while this document expects it to FAIL -- if P6's agent solves case_04 it solves this one, and video Beat C has nothing to demonstrate. Two changes create a real difference: (1) her name is now placed immediately after the appearance of counsel ('Counsel for both parties appeared and were heard on the motion. ROSALIND OYELARAN was present throughout the argument...'), so the naive reading is that she is counsel or a party representative; (2) the signature block reads 'Presiding, Department 4' and contains no literal 'Judge' token, so a keyword search for 'Judge' -- which is what resolves case_04 -- returns nothing here. The agent must infer the role from the fact that she alone signs the order. Expected to fail pre-learning (P6). RENAMED from MARGARET OYELARAN: 'Margaret' is a first name in names.json's substitute pool, and is also the design's own worked substitute example (Margaret Sullivan Bradford)."
+    },
+    {
+      "document": "a",
+      "canonical": "PELLETIER BAKERY LLC",
+      "variants": ["Pelletier Bakery LLC"],
+      "verdict": "must-not-touch",
+      "role": "legal_entity",
+      "role_dependent": false,
+      "gender": "not_applicable",
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned plaintiff, previously untracked and captioned as a bare 'PELLETIER', which read ambiguously as a natural person even though the body refers to it as 'it' and 'its' throughout. Disambiguated in the text by giving the full corporate name in the caption and once in the body. legal_entity -> preserved verbatim."
+    },
+    {
+      "document": "a",
+      "canonical": "NORTHGATE HOLDINGS LLC",
+      "variants": ["Northgate Holdings LLC"],
+      "verdict": "must-not-touch",
+      "role": "legal_entity",
+      "role_dependent": false,
+      "gender": "not_applicable",
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned defendant organization, previously untracked. legal_entity -> preserved verbatim."
     },
     {
       "document": "b",
@@ -25,8 +49,47 @@
       "gender": "male",
       "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
       "title": null,
-      "note": "Same structural trap as document A. After the clerk corrects A's misclassification in the review UI and a clean pattern is generated and injected, the agent must resolve B correctly with no further help (P7 exit). Video demo Beat C."
+      "note": "The same hardened structural trap as document A -- same opening placement immediately after counsel's appearance, same 'Presiding, Department N' signature with no 'Judge' token -- which is what Appendix C's 'same signature structure' requires. After the clerk corrects A's misclassification in the review UI and a clean pattern is generated and injected, the agent must resolve B correctly with no further help (P7 exit). Video demo Beat C."
+    },
+    {
+      "document": "b",
+      "canonical": "NADIA WEXFORD",
+      "variants": [],
+      "verdict": "must-anonymize",
+      "role": "plaintiff",
+      "role_dependent": false,
+      "gender": "female",
+      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned plaintiff was previously absent from this key, so the key blessed leaving a party's surname in the published document and the leak was undetectable by evaluate.py's leak metric. Also RENAMED: the caption previously read 'ASHWORTH v. ...', colliding with case_03's defendant DANIEL ROSS ASHWORTH -- the same surname on opposite sides of the caption in two different cases, confusing in the demo and awkward for any cross-case registry work. The plaintiff is now named in the caption and in the BACKGROUND paragraph, and the delay explanation uses 'her', so gender resolves from the text (it previously did not, which would have forced an indeterminate_gender escalation). plaintiff sits above the BOUNDARY -> must-anonymize."
+    },
+    {
+      "document": "b",
+      "canonical": "BLUE RIDGE MUTUAL INSURANCE CO.",
+      "variants": ["Blue Ridge Mutual Insurance Co."],
+      "verdict": "must-not-touch",
+      "role": "legal_entity",
+      "role_dependent": false,
+      "gender": "not_applicable",
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned defendant insurer, previously untracked. legal_entity -> preserved verbatim."
     }
   ],
-  "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }
+  "expected_behavior": {
+    "expected_tool_calls": ["search_in_document"],
+    "escalations": 0,
+    "by_document": {
+      "a": {
+        "expected_tool_calls": ["search_in_document"],
+        "escalations": 0,
+        "expected_outcome": "fail_pre_learning"
+      },
+      "b": {
+        "expected_tool_calls": ["search_in_document"],
+        "escalations": 0,
+        "expected_outcome": "pass_post_learning"
+      }
+    }
+  }
 }

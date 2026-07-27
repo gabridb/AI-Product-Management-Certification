@@ -12,7 +12,29 @@
       "gender": "female",
       "structure": { "first_names": 2, "surnames": 1, "married_surname": false },
       "title": "Ms.",
-      "note": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py."
+      "note": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, bare Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py. role_dependent=false because her role is stated outright and repeatedly ('the witness', 'she testified solely as a fact witness') -- the clerk correction this case demonstrates is an exercise of the UI path, not a plausible reading of the text."
+    },
+    {
+      "canonical": "HELEN BRENNAN",
+      "variants": [],
+      "verdict": "must-anonymize",
+      "role": "plaintiff",
+      "role_dependent": false,
+      "gender": "female",
+      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned plaintiff (the landlord) was previously absent from this key. She was also previously unnamed in the body and referred to only as 'the plaintiff' with no pronoun, so neither the entity nor its gender was resolvable -- an agent forced to substitute her would have escalated with indeterminate_gender. The document now names her in the caption and in the BACKGROUND paragraph, and the damages clause uses 'her', so gender resolves from the text. plaintiff sits above the BOUNDARY -> must-anonymize."
+    },
+    {
+      "canonical": "OAKRIDGE PROPERTY MANAGEMENT",
+      "variants": ["Oakridge Property Management"],
+      "verdict": "must-not-touch",
+      "role": "legal_entity",
+      "role_dependent": false,
+      "gender": "not_applicable",
+      "structure": { "first_names": 0, "surnames": 0, "married_surname": false },
+      "title": null,
+      "note": "ADDED 2026-07-27: the captioned defendant organization, previously untracked despite ten mentions. legal_entity sits below the BOUNDARY -> preserved verbatim. Appears once in the ALL-CAPS caption, the rest in title case in the body."
     }
   ],
   "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }

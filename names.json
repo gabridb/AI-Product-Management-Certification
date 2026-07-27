@@ -1,7 +1,7 @@
 {
-  "_draft": true,
-  "_signed_off": false,
-  "_note": "Proposed by Claude per CLAUDE.md's jurist-approvable-artifact convention (see plan B.10). Gabriel: review and flip _signed_off before core/substitutes.py (P2) relies on this list. All names are fabricated combinations of common, non-distinctive American first/last names; none was checked against a specific living notable person beyond the design's own worked example (Margaret Sullivan Bradford, plan Appendix A.4/B.6). `reserved_ranges` (SSN/PHONE/PLATE) removed 2026-07-26: identifier anonymization was dropped from scope, this project anonymizes names only — see CLAUDE.md and PRD Annex A.6.",
+  "_draft": false,
+  "_signed_off": true,
+  "_note": "Proposed by Claude per CLAUDE.md's jurist-approvable-artifact convention (see plan B.10). Reviewed and signed off by Gabriel (2026-07-27). All names are fabricated combinations of common, non-distinctive American first/last names; none was checked against a specific living notable person beyond the design's own worked example (Margaret Sullivan Bradford, plan Appendix A.4/B.6). `reserved_ranges` (SSN/PHONE/PLATE) removed 2026-07-26: identifier anonymization was dropped from scope, this project anonymizes names only — see CLAUDE.md and PRD Annex A.6.",
   "female_first_names": [
     "Margaret", "Eleanor", "Susan", "Diane", "Patricia",
     "Karen", "Nancy", "Deborah", "Carol", "Linda",
