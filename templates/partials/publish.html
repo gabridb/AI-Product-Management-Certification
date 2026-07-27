@@ -3,7 +3,7 @@
     <div class="btn btn-primary" style="width:100%;pointer-events:none;opacity:0.7">Approved</div>
     <p class="disclaimer">
       Sign-off logged as clerk {{ view.approved_by }} · {{ view.approved_at }}<br>
-      <a href="/review/{{ view.case_id }}/approve" class="btn btn-tertiary" style="margin-top:8px">Download audit log</a>
+      <a href="/review/{{ view.case_id }}/audit" class="btn btn-tertiary" style="margin-top:8px">Download audit log</a>
     </p>
   {% else %}
     <form hx-post="/review/{{ view.case_id }}/approve" hx-target="#review-main" hx-swap="innerHTML">

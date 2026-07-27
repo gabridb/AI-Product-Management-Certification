@@ -82,6 +82,28 @@ def list_all_fixture_ids() -> list[str]:
     return sorted(p.stem for p in FIXTURES_DIR.glob("*.json"))
 
 
+def _sync_root_escalations(state: dict) -> None:
+    """Rebuilds B.7's root `escalations[]` from the entities that are still escalated.
+
+    B.7 records each escalation twice — on the entity and in the root list that
+    `dev/evaluate.py` (P3) and `dev/runs.csv`'s `autonomous_resolution` read. A clerk
+    resolution used to clear only the entity's copy, so the artifact went on reporting
+    a resolved escalation as open (2026-07-27 code review). The entities are the single
+    source of truth; the root list is derived from them after every mutation, and
+    `validate_results_artifact` now rejects any artifact where the two disagree.
+    """
+
+    state["escalations"] = [
+        {
+            "entity": entity.get("entity"),
+            "category": (entity.get("escalation") or {}).get("category"),
+            "reason": (entity.get("escalation") or {}).get("reason"),
+        }
+        for entity in state.get("entities", [])
+        if entity.get("escalated")
+    ]
+
+
 def _find_entity(state: dict, canonical: str) -> dict:
     for entity in state.get("entities", []):
         if entity.get("entity") == canonical:
@@ -154,6 +176,7 @@ class FixtureReviewService(ReviewService):
         # a human decided, so nothing is left pending (view-level; P2 keeps this rule).
         entity["escalated"] = False
         entity["escalation"] = None
+        _sync_root_escalations(state)
         self._write(case_id, state)
         return state
 
@@ -167,6 +190,7 @@ class FixtureReviewService(ReviewService):
             entity["escalated"] = prev["escalated"]
             entity["escalation"] = prev["escalation"]
         entity["clerk_action"] = "undone"
+        _sync_root_escalations(state)
         self._write(case_id, state)
         return state
 

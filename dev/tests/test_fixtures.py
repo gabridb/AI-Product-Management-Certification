@@ -1,6 +1,16 @@
 """Tier L0: every dev/fixtures/*.json validates against B.7 (results
-artifact / review state / UI fixture — one shape, three uses, plan v1.5)."""
+artifact / review state / UI fixture — one shape, three uses, plan v1.5).
 
+The negative-validator block at the bottom was added 2026-07-27 after a code
+review found validate_results_artifact checking only three of an entity's
+sixteen fields: an entity with detected_roles=["not_a_role"], entity=None,
+gender="purple", confidence="maybe", escalated="yes", substitute=123 and
+positions pointing past the end of final_document validated clean. B.6's
+side was hardened on 2026-07-27; this is the same hole on the B.7 side, and
+B.7 is the shape Part II's real pipeline output gets checked against.
+"""
+
+import copy
 from pathlib import Path
 
 import pytest
@@ -10,6 +20,39 @@ from core.schemas import PRECEDENCE, role_verdict, validate_results_artifact
 pytestmark = pytest.mark.unit
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
+
+
+def _valid_artifact() -> dict:
+    """A minimal artifact that validates clean, for negative tests to break."""
+
+    return {
+        "run_id": "test", "case_id": "test", "mode": "fixture",
+        "model": None, "prompt_version": None, "commit": "c",
+        "timestamp": "2026-07-27T00:00:00Z", "status": "in_review",
+        "final_document": "STATE v. Richard Bradford. Richard Bradford appeared.",
+        "entities": [{
+            "entity": "MICHAEL REYES",
+            "detected_roles": ["defendant"],
+            "gender": "male",
+            "structure": {"first_names": 1, "surnames": 1, "married_surname": False},
+            "title": None,
+            "variants": [],
+            "justification": "Named as the defendant.",
+            "confidence": "high",
+            "tool_calls": [],
+            "turns": 1,
+            "escalated": False,
+            "escalation": None,
+            "positions": [9],
+            "substitute": "Richard Bradford",
+            "substituted": True,
+            "clerk_action": None,
+        }],
+        "escalations": [],
+        "tokens": {"agent1": 0, "agent2_by_entity": {}, "total": 0},
+        "context_chars_per_call": [],
+        "approved_by": None, "approved_at": None,
+    }
 
 
 def test_fixture_is_valid(all_ui_fixtures):
@@ -84,3 +127,153 @@ def test_substituted_entities_never_leave_the_real_name_behind(all_ui_fixtures):
             f"{all_ui_fixtures['case_id']}: real name {entity['entity']!r} survives "
             f"in final_document despite being substituted"
         )
+
+
+def test_escalation_lists_agree_with_the_entities(all_ui_fixtures):
+    """B.7 carries escalations twice — once per entity, once in the root list that
+    dev/evaluate.py (P3) and dev/runs.csv's autonomous_resolution read. They must
+    describe the same set, or the artifact reports a resolved escalation as open."""
+
+    root = sorted(
+        (esc.get("entity"), esc.get("category")) for esc in all_ui_fixtures["escalations"]
+    )
+    per_entity = sorted(
+        (entity["entity"], (entity.get("escalation") or {}).get("category"))
+        for entity in all_ui_fixtures["entities"]
+        if entity.get("escalated")
+    )
+    assert root == per_entity, (
+        f"{all_ui_fixtures['case_id']}: root escalations {root} disagree with the "
+        f"escalated entities {per_entity}"
+    )
+
+
+# ── Negative-validator block (2026-07-27) ───────────────────────────────────
+#
+# Each test breaks exactly one field of a clean artifact and asserts the
+# validator notices. Together they pin the entity contract B.7 states as
+# "...ClassificationResult fields..." (B.4) plus positions/substitute/
+# substituted/clerk_action, which until now went entirely unchecked.
+
+
+def test_the_reference_artifact_is_valid():
+    """Guards the negative tests below from passing vacuously."""
+
+    assert validate_results_artifact(_valid_artifact()) == []
+
+
+@pytest.mark.parametrize(
+    "field, bad_value, expected_fragment",
+    [
+        ("entity", None, "entity"),
+        ("detected_roles", ["not_a_role"], "PRECEDENCE"),
+        ("detected_roles", "defendant", "detected_roles"),
+        ("gender", "purple", "gender"),
+        ("confidence", "maybe", "confidence"),
+        ("escalated", "yes", "escalated"),
+        ("substitute", 123, "substitute"),
+        ("variants", "not a list", "variants"),
+        ("justification", 7, "justification"),
+        ("tool_calls", [5], "tool_calls"),
+        ("turns", "one", "turns"),
+        ("title", 5, "title"),
+        ("structure", {"first_names": -1, "surnames": 1, "married_surname": False}, "first_names"),
+    ],
+)
+def test_validator_rejects_a_bad_entity_field(field, bad_value, expected_fragment):
+    artifact = _valid_artifact()
+    artifact["entities"][0][field] = bad_value
+    errors = validate_results_artifact(artifact)
+    assert any(expected_fragment in e for e in errors), (
+        f"{field}={bad_value!r} was accepted; errors={errors}"
+    )
+
+
+def test_validator_rejects_a_missing_entity_field():
+    artifact = _valid_artifact()
+    del artifact["entities"][0]["gender"]
+    assert any("gender" in e for e in validate_results_artifact(artifact))
+
+
+def test_validator_rejects_positions_outside_the_document():
+    """A position past the end of final_document renders an empty chip and makes
+    'N uses' a lie; nothing else in the stack bounds-checks it."""
+
+    artifact = _valid_artifact()
+    artifact["entities"][0]["positions"] = [99999]
+    assert any("positions" in e for e in validate_results_artifact(artifact))
+
+    artifact = _valid_artifact()
+    artifact["entities"][0]["positions"] = [-1]
+    assert any("positions" in e for e in validate_results_artifact(artifact))
+
+
+def test_validator_rejects_substituted_without_a_substitute():
+    artifact = _valid_artifact()
+    artifact["entities"][0]["substitute"] = None
+    errors = validate_results_artifact(artifact)
+    assert any("substitute" in e for e in errors), errors
+
+
+def test_validator_rejects_an_escalated_entity_with_no_escalation_object():
+    artifact = _valid_artifact()
+    artifact["entities"][0]["escalated"] = True
+    assert any("escalation" in e for e in validate_results_artifact(artifact))
+
+
+def test_validator_rejects_an_escalation_object_on_an_unescalated_entity():
+    artifact = _valid_artifact()
+    artifact["entities"][0]["escalation"] = {"category": "low_confidence", "reason": "r"}
+    assert any("escalation" in e for e in validate_results_artifact(artifact))
+
+
+def test_validator_rejects_a_bad_escalation_category_on_the_entity():
+    artifact = _valid_artifact()
+    artifact["entities"][0]["escalated"] = True
+    artifact["entities"][0]["escalation"] = {"category": "vibes", "reason": "r"}
+    assert any("vibes" in e for e in validate_results_artifact(artifact))
+
+
+def test_validator_rejects_root_escalations_disagreeing_with_the_entities():
+    """The stale-escalation bug: correct_role cleared the entity's escalation but
+    left the root list reporting it as open, and the validator said nothing."""
+
+    artifact = _valid_artifact()
+    artifact["escalations"] = [
+        {"entity": "MICHAEL REYES", "category": "low_confidence", "reason": "r"}
+    ]
+    errors = validate_results_artifact(artifact)
+    assert any("escalations" in e for e in errors), errors
+
+
+def test_validator_still_accepts_a_clerk_added_entity():
+    """add_entity's pending card has no role and no substitute yet — that shape is
+    legal, and the hardened validator must not start rejecting it."""
+
+    artifact = _valid_artifact()
+    artifact["entities"].append({
+        "entity": "Officer MARCUS KOWALSKI",
+        "detected_roles": [],
+        "gender": "not_applicable",
+        "structure": {"first_names": 0, "surnames": 0, "married_surname": False},
+        "title": None,
+        "variants": [],
+        "justification": "Clerk-added; pending classification.",
+        "confidence": "low",
+        "tool_calls": [],
+        "turns": 0,
+        "escalated": False,
+        "escalation": None,
+        "positions": [0],
+        "substitute": None,
+        "substituted": False,
+        "clerk_action": "added",
+    })
+    assert validate_results_artifact(artifact) == []
+
+
+def test_validator_does_not_mutate_its_input():
+    artifact = _valid_artifact()
+    before = copy.deepcopy(artifact)
+    validate_results_artifact(artifact)
+    assert artifact == before

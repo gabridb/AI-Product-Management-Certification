@@ -8,6 +8,7 @@ deterministic presentation helpers this module calls.
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 from flask import Flask, abort, render_template, request
@@ -81,6 +82,8 @@ def create_app(service: review.ReviewService | None = None) -> Flask:
         svc = get_service()
         try:
             state = svc.correct_role(case_id, request.form["canonical"], request.form["role"])
+        except FileNotFoundError:
+            abort(404)
         except review.EntityNotFound:
             abort(404)
         except ValueError:
@@ -92,6 +95,8 @@ def create_app(service: review.ReviewService | None = None) -> Flask:
         svc = get_service()
         try:
             state = svc.undo(case_id, request.form["canonical"])
+        except FileNotFoundError:
+            abort(404)
         except review.EntityNotFound:
             abort(404)
         return render_main(state)
@@ -100,7 +105,19 @@ def create_app(service: review.ReviewService | None = None) -> Flask:
     def add_entity(case_id):
         svc = get_service()
         text = request.form["text"]
-        start = int(request.form["start"])
+        try:
+            start = int(request.form["start"])
+        except ValueError:
+            abort(400)
+        try:
+            document = svc.load(case_id)["final_document"]
+        except FileNotFoundError:
+            abort(404)
+        # The offset is computed in the browser from window.getSelection() over the
+        # rendered pane (base.html). If that math ever drifts, refuse the entity
+        # rather than pin a chip over unrelated words at the wrong span.
+        if start < 0 or document[start : start + len(text)] != text:
+            abort(400)
         state = svc.add_entity(case_id, text, [start])
         return render_main(state)
 
@@ -108,8 +125,34 @@ def create_app(service: review.ReviewService | None = None) -> Flask:
     def approve(case_id):
         svc = get_service()
         clerk = request.form.get("clerk", "clerk.demo")
-        state = svc.approve(case_id, clerk)
+        try:
+            state = svc.approve(case_id, clerk)
+        except FileNotFoundError:
+            abort(404)
         return render_main(state)
+
+    @flask_app.route("/review/<case_id>/audit")
+    def audit(case_id):
+        """The 'audit-log download' the plan's publish.html calls for (§1, P1.2).
+
+        The B.7 artifact *is* the audit record — it carries the sign-off
+        (approved_by/approved_at), every entity's substitute, and each
+        clerk_action taken during review. Served as a JSON attachment.
+        publish.html linked this to the POST-only approve route until
+        2026-07-27, which answered 405.
+        """
+
+        svc = get_service()
+        try:
+            state = svc.load(case_id)
+        except FileNotFoundError:
+            abort(404)
+        response = flask_app.response_class(
+            json.dumps(state, indent=2, ensure_ascii=False, sort_keys=True),
+            mimetype="application/json",
+        )
+        response.headers["Content-Disposition"] = f'attachment; filename="{case_id}-audit.json"'
+        return response
 
     @flask_app.route("/dev/states")
     def dev_states():

@@ -303,6 +303,111 @@ def _validate_expected_behavior(behavior: dict, path: str, errors: list[str]) ->
         errors.append(f"{path}.grading: '{grading}' not in {sorted(GRADING_RULES)}")
 
 
+def validate_results_entity(
+    entity: dict, index: int, document_length: int | None = None
+) -> list[str]:
+    """One B.7 entities[] item: the B.4 ClassificationResult fields plus B.7's
+    positions/substitute/substituted/clerk_action.
+
+    Hardened 2026-07-27. Before that this checked only positions, clerk_action
+    and substituted, so an entity carrying detected_roles=['not_a_role'],
+    entity=None, gender='purple', confidence='maybe', escalated='yes' and
+    substitute=123 validated clean — on the very shape Part II's pipeline output
+    is checked against. `document_length`, when known, bounds-checks positions.
+    """
+
+    errors: list[str] = []
+    path = f"entities[{index}]"
+
+    _require(entity, "entity", str, errors, path)
+    _require(entity, "justification", str, errors, path)
+    _require(entity, "turns", int, errors, path)
+
+    roles = _require(entity, "detected_roles", list, errors, path)
+    if roles is not None:
+        for role in roles:
+            if role not in PRECEDENCE:
+                errors.append(f"{path}.detected_roles: '{role}' not in PRECEDENCE")
+
+    gender = _require(entity, "gender", str, errors, path)
+    if gender is not None and gender not in GENDERS:
+        errors.append(f"{path}.gender: '{gender}' not in {sorted(GENDERS)}")
+
+    confidence = _require(entity, "confidence", str, errors, path)
+    if confidence is not None and confidence not in CONFIDENCES:
+        errors.append(f"{path}.confidence: '{confidence}' not in {sorted(CONFIDENCES)}")
+
+    if "structure" in entity:
+        _validate_structure(entity["structure"], path, errors)
+    else:
+        errors.append(f"{path}: missing required field 'structure'")
+
+    if "title" not in entity:
+        errors.append(f"{path}: missing required field 'title'")
+    elif entity["title"] is not None and not isinstance(entity["title"], str):
+        errors.append(f"{path}.title: must be a string or null")
+
+    variants = _require(entity, "variants", list, errors, path)
+    if variants is not None and not all(isinstance(v, str) for v in variants):
+        errors.append(f"{path}.variants: all entries must be strings")
+
+    tool_calls = _require(entity, "tool_calls", list, errors, path)
+    if tool_calls is not None and not all(isinstance(t, str) for t in tool_calls):
+        errors.append(f"{path}.tool_calls: all entries must be strings")
+
+    positions = entity.get("positions")
+    if not isinstance(positions, list):
+        errors.append(f"{path}.positions: required list of ints")
+    else:
+        for position in positions:
+            # bool is an int subclass; positions[] holds offsets, not flags.
+            if not isinstance(position, int) or isinstance(position, bool) or position < 0:
+                errors.append(f"{path}.positions: {position!r} is not a non-negative int")
+            elif document_length is not None and position >= document_length:
+                errors.append(
+                    f"{path}.positions: offset {position} is past the end of "
+                    f"final_document (length {document_length})"
+                )
+
+    escalated = entity.get("escalated")
+    if not isinstance(escalated, bool):
+        errors.append(f"{path}.escalated: required bool, got {escalated!r}")
+    escalation = entity.get("escalation")
+    if escalation is not None and not isinstance(escalation, dict):
+        errors.append(f"{path}.escalation: must be an object or null")
+    elif isinstance(escalation, dict):
+        if escalation.get("category") not in ESCALATION_CATEGORIES:
+            errors.append(
+                f"{path}.escalation.category: '{escalation.get('category')}' not in "
+                f"{sorted(ESCALATION_CATEGORIES)}"
+            )
+        if not isinstance(escalation.get("reason"), str):
+            errors.append(f"{path}.escalation.reason: required string")
+    if escalated is True and escalation is None:
+        errors.append(f"{path}.escalation: required when escalated is true")
+    if escalated is False and escalation is not None:
+        errors.append(f"{path}.escalation: must be null when escalated is false")
+
+    substitute = entity.get("substitute")
+    if substitute is not None and not isinstance(substitute, str):
+        errors.append(f"{path}.substitute: must be a string or null")
+    substituted = entity.get("substituted")
+    if not isinstance(substituted, bool):
+        errors.append(f"{path}.substituted: required bool")
+    elif substituted and not (isinstance(substitute, str) and substitute):
+        # The P1 view-level correct_role could set substituted=True with no name
+        # assigned; that state has no renderable substitute and must not persist.
+        errors.append(f"{path}.substitute: required when substituted is true")
+
+    clerk_action = entity.get("clerk_action")
+    if clerk_action not in CLERK_ACTIONS:
+        errors.append(
+            f"{path}.clerk_action: {clerk_action!r} not in {sorted(str(a) for a in CLERK_ACTIONS)}"
+        )
+
+    return errors
+
+
 def validate_results_artifact(data: dict) -> list[str]:
     """B.7 validator — the shape shared by pipeline output, live review state,
     and dev/fixtures/*.json (mode='fixture' for hand-authored UI states)."""
@@ -334,20 +439,16 @@ def validate_results_artifact(data: dict) -> list[str]:
 
     _require(data, "final_document", str, errors, "root")
 
+    document = data.get("final_document")
+    document_length = len(document) if isinstance(document, str) else None
+
     entities = _require(data, "entities", list, errors, "root")
     if entities is not None:
         for i, entity in enumerate(entities):
             if not isinstance(entity, dict):
                 errors.append(f"entities[{i}]: must be an object")
                 continue
-            path = f"entities[{i}]"
-            if "positions" not in entity or not isinstance(entity["positions"], list):
-                errors.append(f"{path}.positions: required list of ints")
-            clerk_action = entity.get("clerk_action")
-            if clerk_action not in CLERK_ACTIONS:
-                errors.append(f"{path}.clerk_action: {clerk_action!r} not in {sorted(str(a) for a in CLERK_ACTIONS)}")
-            if "substituted" not in entity or not isinstance(entity["substituted"], bool):
-                errors.append(f"{path}.substituted: required bool")
+            errors.extend(validate_results_entity(entity, i, document_length))
 
     escalations = _require(data, "escalations", list, errors, "root")
     if escalations is not None:
@@ -358,6 +459,29 @@ def validate_results_artifact(data: dict) -> list[str]:
             category = esc.get("category")
             if category not in ESCALATION_CATEGORIES:
                 errors.append(f"escalations[{i}].category: '{category}' not in {sorted(ESCALATION_CATEGORIES)}")
+
+    # B.7 carries escalations twice: once on the entity, once in the root list
+    # that dev/evaluate.py (P3) and dev/runs.csv's autonomous_resolution read.
+    # They must describe the same set. Added 2026-07-27 after a code review
+    # found FixtureReviewService.correct_role clearing the entity's escalation
+    # on a clerk resolution while leaving the root entry in place, so a resolved
+    # escalation kept counting as open with nothing objecting.
+    if isinstance(entities, list) and isinstance(escalations, list):
+        root_pairs = sorted(
+            (esc.get("entity"), esc.get("category"))
+            for esc in escalations
+            if isinstance(esc, dict)
+        )
+        entity_pairs = sorted(
+            (entity.get("entity"), (entity.get("escalation") or {}).get("category"))
+            for entity in entities
+            if isinstance(entity, dict) and entity.get("escalated")
+        )
+        if root_pairs != entity_pairs:
+            errors.append(
+                f"root.escalations: {root_pairs} disagrees with the escalated entities "
+                f"{entity_pairs} — every escalated entity needs exactly one root entry"
+            )
 
     tokens = _require(data, "tokens", dict, errors, "root")
     if tokens is not None:

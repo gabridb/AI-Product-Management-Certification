@@ -7,6 +7,7 @@ FixtureReviewService (tmp_path state dir) so tests never touch dev/review_state/
 
 import csv
 import json
+import re
 
 import pytest
 
@@ -27,12 +28,15 @@ def client(service):
 
 
 @pytest.mark.ui
-def test_queue_page_returns_200_and_lists_cases(client):
+def test_queue_page_returns_200_and_lists_cases(client, service):
     response = client.get("/")
     assert response.status_code == 200
     body = response.get_data(as_text=True)
     for case_id in review.list_case_ids():
-        view = review.present(review.FixtureReviewService().load(case_id))
+        # via `service`, not a bare FixtureReviewService(): the default one reads
+        # the real dev/review_state/, so running the app locally could change what
+        # this test compares against (2026-07-27 code review).
+        view = review.present(service.load(case_id))
         assert view["case_number"] in body
 
 
@@ -103,10 +107,10 @@ def test_undo_htmx_action_reverts_role(client):
 
 
 @pytest.mark.ui
-def test_add_entity_htmx_action_creates_pending_card(client):
+def test_add_entity_htmx_action_creates_pending_card(client, service):
     # Offset derived from the fixture, not hardcoded — see the note on
     # selection_in() in test_review_service.py.
-    document = review.FixtureReviewService().load("case_01_happy_path")["final_document"]
+    document = service.load("case_01_happy_path")["final_document"]
     selection = "Assistant District Attorney"
     start = document.find(selection)
     assert start != -1
@@ -130,6 +134,92 @@ def test_approve_htmx_action_marks_approved(client):
     assert response.status_code == 200
     body = response.get_data(as_text=True)
     assert "clerk.demo" in body
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize(
+    "path, data",
+    [
+        ("correct_role", {"canonical": "X", "role": "witness"}),
+        ("undo", {"canonical": "X"}),
+        ("add_entity", {"text": "X", "start": "0"}),
+        ("approve", {"clerk": "clerk.demo"}),
+    ],
+)
+def test_mutation_routes_404_on_an_unknown_case(client, path, data):
+    """The GET page handled FileNotFoundError; the four POST routes let it escape
+    as a 500 (2026-07-27 code review)."""
+
+    response = client.post(f"/review/case_99_does_not_exist/{path}", data=data)
+    assert response.status_code == 404
+
+
+@pytest.mark.ui
+def test_add_entity_rejects_a_non_integer_offset(client):
+    response = client.post(
+        "/review/case_01_happy_path/add_entity", data={"text": "X", "start": "abc"}
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("start", ["999999", "-1"])
+def test_add_entity_rejects_an_offset_outside_the_document(client, start):
+    response = client.post(
+        "/review/case_01_happy_path/add_entity",
+        data={"text": "NOT IN DOC AT ALL", "start": start},
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.ui
+def test_add_entity_rejects_text_that_is_not_at_the_offset(client, service):
+    """The offset comes from browser selection math over the rendered pane. If it
+    ever drifts, the entity must be refused, not pinned at the wrong span with a
+    chip over unrelated words."""
+
+    document = service.load("case_01_happy_path")["final_document"]
+    start = document.find("Assistant District Attorney")
+    response = client.post(
+        "/review/case_01_happy_path/add_entity",
+        data={"text": "Assistant District Attorney", "start": str(start + 5)},
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.ui
+def test_audit_log_download_is_reachable_by_the_link_in_publish_html(client, service):
+    """publish.html offered 'Download audit log' as an <a href> to the POST-only
+    approve route, which answered 405 (2026-07-27 code review)."""
+
+    service.approve("case_01_happy_path", "clerk.demo")
+    response = client.get("/review/case_01_happy_path/audit")
+    assert response.status_code == 200
+    assert response.mimetype == "application/json"
+    assert "attachment" in response.headers.get("Content-Disposition", "")
+
+    payload = json.loads(response.get_data(as_text=True))
+    assert payload["case_id"] == "case_01_happy_path"
+    assert payload["approved_by"] == "clerk.demo"
+    assert payload["approved_at"] is not None
+
+
+@pytest.mark.ui
+def test_audit_log_download_404s_on_an_unknown_case(client):
+    assert client.get("/review/case_99_does_not_exist/audit").status_code == 404
+
+
+@pytest.mark.ui
+def test_approved_page_links_to_a_route_that_exists(client, service):
+    """Parses the audit-log href out of the rendered page and follows it, so the
+    link and the route cannot drift apart again."""
+
+    service.approve("case_01_happy_path", "clerk.demo")
+    body = client.get("/review/case_01_happy_path").get_data(as_text=True)
+    hrefs = re.findall(r'href="([^"]*audit[^"]*)"', body)
+    assert hrefs, "no audit-log link rendered on an approved case"
+    for href in hrefs:
+        assert client.get(href).status_code == 200, href
 
 
 @pytest.mark.ui

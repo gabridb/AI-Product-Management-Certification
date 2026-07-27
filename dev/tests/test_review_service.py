@@ -8,6 +8,11 @@ import json
 import pytest
 
 import review
+from core.schemas import validate_results_artifact
+
+
+def _find(state: dict, canonical: str) -> dict:
+    return next(e for e in state["entities"] if e["entity"] == canonical)
 
 
 @pytest.fixture
@@ -161,6 +166,96 @@ def test_approve_sets_status_and_signoff(service):
     assert state["status"] == "approved"
     assert state["approved_by"] == "clerk.demo"
     assert state["approved_at"] is not None
+
+
+@pytest.mark.unit
+def test_resolving_an_escalation_clears_the_root_escalation_list(service):
+    """B.7 carries escalations twice (per-entity and root). correct_role used to
+    clear only the entity's copy, so a clerk-resolved escalation kept counting as
+    open in the root list that dev/evaluate.py and runs.csv's
+    autonomous_resolution read. Found in the 2026-07-27 code review."""
+
+    before = service.load("case_05_escalation")
+    assert [e["entity"] for e in before["escalations"]] == ["KATIA"]
+
+    state = service.correct_role("case_05_escalation", "KATIA", "minor")
+    entity = _find(state, "KATIA")
+    assert entity["escalated"] is False
+    assert entity["escalation"] is None
+    assert state["escalations"] == []
+    assert validate_results_artifact(state) == []
+
+
+@pytest.mark.unit
+def test_undo_restores_the_root_escalation_too(service):
+    """The mirror of the above: undoing the resolution puts the escalation back
+    in both places, or the artifact reports an open escalation nowhere."""
+
+    original = service.load("case_05_escalation")["escalations"]
+    service.correct_role("case_05_escalation", "KATIA", "minor")
+    state = service.undo("case_05_escalation", "KATIA")
+
+    entity = _find(state, "KATIA")
+    assert entity["escalated"] is True
+    assert entity["escalation"] is not None
+    assert state["escalations"] == original
+    assert validate_results_artifact(state) == []
+
+
+@pytest.mark.unit
+def test_mutations_leave_the_state_b7_valid(service):
+    """Every ReviewService mutation persists a B.7 artifact, so every mutation
+    must leave one that validates — the contract Part II's pipeline shares."""
+
+    assert validate_results_artifact(service.load("case_01_happy_path")) == []
+    state = service.correct_role("case_01_happy_path", "MICHAEL ANTHONY REYES", "victim")
+    assert validate_results_artifact(state) == []
+    state = service.undo("case_01_happy_path", "MICHAEL ANTHONY REYES")
+    assert validate_results_artifact(state) == []
+    text, offset = selection_in(service, "case_01_happy_path", "Assistant District Attorney")
+    state = service.add_entity("case_01_happy_path", text, [offset])
+    assert validate_results_artifact(state) == []
+    state = service.approve("case_01_happy_path", "clerk.demo")
+    assert validate_results_artifact(state) == []
+
+
+# ── Phase 2 acceptance criteria ─────────────────────────────────────────────
+#
+# These two are xfail(strict=True), not skips: they encode the gap the
+# 2026-07-27 code review found in P1's deliberately view-level correct_role,
+# which can change an entity's verdict but cannot change the document. P2's
+# rules -> substitutes -> replace chain closes both by construction, and strict
+# xfail turns each into a *failure* the moment it starts passing, so the marker
+# cannot outlive the fix. Do not "fix" these by patching the view layer.
+
+
+@pytest.mark.unit
+@pytest.mark.xfail(
+    strict=True,
+    reason="P2: correct_role must assign a substitute and re-run replacement "
+    "document-wide. Today an entity with substitute=None can never become "
+    "substituted, so resolving this escalation publishes a minor's real name.",
+)
+def test_resolving_an_escalation_anonymizes_the_name(service):
+    state = service.correct_role("case_05_escalation", "KATIA", "minor")
+    entity = _find(state, "KATIA")
+    assert entity["substituted"] is True
+    assert entity["substitute"]
+    assert "KATIA" not in state["final_document"]
+
+
+@pytest.mark.unit
+@pytest.mark.xfail(
+    strict=True,
+    reason="P2: releasing a substitute must restore the real name in the "
+    "document. Today the card flips to 'kept visible' showing the real name "
+    "while final_document still carries the substitute.",
+)
+def test_untagging_a_substituted_entity_restores_the_real_name(service):
+    substitute = substitute_of(service, "case_01_happy_path", "MICHAEL ANTHONY REYES")
+    state = service.correct_role("case_01_happy_path", "MICHAEL ANTHONY REYES", "judge")
+    assert "MICHAEL ANTHONY REYES" in state["final_document"]
+    assert substitute not in state["final_document"]
 
 
 @pytest.mark.unit
