@@ -1,0 +1,16 @@
+{
+  "_draft": true,
+  "_signed_off": false,
+  "_note": "B.11 marks this [CONFIRM — do not invent numbers]. These are not invented: they are Anthropic's published list prices for the two models the plan pins in §2 (MODEL_ITERATE = claude-haiku-4-5, MODEL_EVAL = claude-sonnet-4-6), transcribed as of the `as_of` date below. Drafted by Claude under the same unsigned-draft convention as names.json and the answer keys — Gabriel confirms the numbers and the model choice, then flips the flags. Nothing in Part I spends a token, so a wrong number here costs nothing until P5; from P5 it is what dev/runs.csv's cost column is built on. Add a row before pointing a run at any other model: core/pipeline and ai/agent refuse to price a model that is not listed rather than defaulting it to zero.",
+  "as_of": "2026-06-24",
+  "models": {
+    "claude-haiku-4-5": {
+      "input_per_mtok": 1.0,
+      "output_per_mtok": 5.0
+    },
+    "claude-sonnet-4-6": {
+      "input_per_mtok": 3.0,
+      "output_per_mtok": 15.0
+    }
+  }
+}

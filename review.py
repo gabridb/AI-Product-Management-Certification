@@ -38,11 +38,13 @@ from markupsafe import Markup, escape
 
 from core.pipeline import process_corpus, rebuild_state
 from core.replace import entity_forms, restore_original
+from core.rules import dominant_role
 from core.schemas import PRECEDENCE, ReviewService
 
 REPO_ROOT = Path(__file__).resolve().parent
 FIXTURES_DIR = REPO_ROOT / "dev" / "fixtures"
 STATE_DIR = REPO_ROOT / "dev" / "review_state"
+LEARNING_PATH = REPO_ROOT / "learning.json"
 # Part I's UI runs directly on dev/ by design (CLAUDE.md): on dev/fixtures/ in
 # fixture mode, and from P3 on dev/cases/ in mock mode, where the initial state is
 # computed by the real pipeline instead of read from a file. Neither path survives
@@ -224,7 +226,60 @@ UNDO_FIELDS = ("detected_roles", "substitute", "substituted", "escalated", "esca
 
 
 class RealReviewService(FixtureReviewService):
-    """P2.5 — the mutation half, running on the deterministic document core."""
+    """P2.5 — the mutation half, running on the deterministic document core.
+
+    From P4.5 a role correction also feeds the learning cycle (B.13): the clerk's fix
+    becomes a depersonalized pattern in `learning.json`, injected into Agent 2's prompt
+    on later runs. The generator is injected so P7 can swap the stub for a real one.
+    """
+
+    def __init__(self, *args, learning_path: Path | None = None, pattern_generator=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._learning_path = Path(learning_path) if learning_path else LEARNING_PATH
+        self._pattern_generator = pattern_generator
+
+    def _generator(self):
+        if self._pattern_generator is None:
+            from ai.agent import StubPatternGenerator
+
+            self._pattern_generator = StubPatternGenerator()
+        return self._pattern_generator
+
+    def _learn_from_correction(
+        self, state: dict, canonical: str, previous_role: str | None, new_role: str
+    ) -> None:
+        """One clerk correction -> one stored pattern (P4.5).
+
+        Two deliberate quiet exits. A correction with no previous role (a
+        clerk-added entity being classified for the first time) teaches nothing —
+        there was no misreading. And a pattern the §T.8 guard refuses is dropped
+        rather than raised: the clerk's correction is the operation that matters and
+        it has already succeeded; failing it because the *optional* learning step
+        produced an unusable sentence would trade the important thing for the
+        incidental one. The guard still does its job — nothing is written.
+        """
+
+        if not previous_role or previous_role == new_role:
+            return
+        entity = _find_entity(state, canonical)
+        positions = entity.get("positions") or [0]
+
+        from ai.agent import surrounding_paragraph
+        from core.learning import PatternLeak, register_correction, registry_from_state
+
+        try:
+            register_correction(
+                wrong_role=previous_role,
+                correct_role=new_role,
+                # The *substituted* document: the generator sees fictitious names, not
+                # real ones, so even a leak would be of a name nobody is protected by.
+                paragraph=surrounding_paragraph(state.get("final_document") or "", positions[0]),
+                generator=self._generator(),
+                registry=registry_from_state(state),
+                path=self._learning_path,
+            )
+        except PatternLeak:
+            pass
 
     def _undo_path(self, case_id: str) -> Path:
         return self._state_dir / f"{case_id}.undo.json"
@@ -284,8 +339,13 @@ class RealReviewService(FixtureReviewService):
         if new_role not in PRECEDENCE:
             raise ValueError(f"unknown role {new_role!r}, not in PRECEDENCE")
 
+        corrected: dict = {}
+
         def mutate(state: dict) -> None:
             entity = _find_entity(state, canonical)
+            # Captured before the overwrite: what the agent got wrong is half of the
+            # pattern the learning cycle stores.
+            corrected["previous_role"] = dominant_role(entity.get("detected_roles") or [])
             self._push_undo(case_id, canonical, entity)
             entity["detected_roles"] = [new_role]
             entity["clerk_action"] = "corrected"
@@ -296,7 +356,9 @@ class RealReviewService(FixtureReviewService):
 
         # _find_entity has to raise before anything is written, so probe first.
         _find_entity(self._read(case_id), canonical)
-        return self._apply(case_id, mutate)
+        state = self._apply(case_id, mutate)
+        self._learn_from_correction(state, canonical, corrected.get("previous_role"), new_role)
+        return state
 
     def undo(self, case_id: str, canonical: str) -> dict:
         def mutate(state: dict) -> None:
