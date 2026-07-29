@@ -282,16 +282,23 @@ The agent still answers `minor` at high confidence — and it now says why, in i
 
 ## Next step
 
-**Answer the two questions above.** They are the whole distance between 4 of 8 documents clean and P6 closed, and both are about what the keys should say. No code change is waiting on anything else: `pytest` is 747 green, mock mode is 7/7, live is 0 leaks and 0 over-redactions, and `--mode replay` reproduces the live run exactly at zero cost, so any prompt experiment can be graded offline before it is paid for.
+**Phase 7, and its first task is not writing code.** `ClaudePatternGenerator` is the deliverable, but the demo it exists to serve currently has nothing to demonstrate: **case 7a passes**, on every live run, so document A is not misclassified and the clerk's correction has nothing to teach. Fix that before building the generator, or P7's exit criterion cannot be reached by construction. The trap was deliberately hardened on 2026-07-27 (the judge's name placed right after counsel's appearance, signed `Presiding, Department N` with no literal `Judge` token) and the agent solves it anyway via `search_in_document`. It needs to be harder or different, and that is a case-design change — Gabriel's, like the case 5 rewrite was.
 
-Re-running live after a key edit is one command; it re-records, which is what keeps tier L3 honest:
+Then the two code halves of P7:
+
+1. **`ClaudePatternGenerator`** replaces `StubPatternGenerator` — a real call receiving **only the paragraph and the two roles, never the real→substitute mapping**, behind the same `assert_pattern_clean` gate that already guards the stub. Read the first generated patterns by hand too; the guard is the floor, not the ceiling.
+2. **The UI-side live path.** `review.service_for_mode("live")` still raises. A live `ReviewService` needs an upload with no answer key behind it, a per-document assigner, and a state written before the clerk looks at it.
+
+P7's exit is case 7 end to end through the browser: document A misclassified → corrected → pattern injected → document B classified correctly. That is the demo's climax.
+
+The commands, for either phase:
 
 ```sh
-python dev/evaluate.py --cases all --mode live      # ~$0.19, records every call
+python dev/evaluate.py --cases all --mode live      # ~$0.22, records every call
 python dev/evaluate.py --cases all --mode replay    # free, must reproduce the above exactly
 ```
 
-It processes **all eight documents** even with `--cases` narrowed, because substitutes come off one shared assigner — grading a subset of a different corpus would not be grading this one.
+Live processes **all eight documents** even with `--cases` narrowed, because substitutes come off one shared assigner — grading a subset of a different corpus would not be grading this one. Grade offline against the recordings before paying for a run.
 
 **Two things are still Gabriel's, and neither blocks P6:**
 
