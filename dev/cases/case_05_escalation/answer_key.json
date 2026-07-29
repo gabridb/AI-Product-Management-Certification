@@ -29,7 +29,8 @@
     }
   ],
   "expected_behavior": {
-    "expected_tool_calls": [],
+    "required_tool_calls": [],
+    "forbidden_tool_calls": ["escalate_to_human"],
     "escalations": 2,
     "escalation_categories": ["low_confidence", "low_confidence"],
     "grading": "role_not_graded_when_escalated"

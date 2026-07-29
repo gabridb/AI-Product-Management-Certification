@@ -313,18 +313,40 @@ def grade_detailed(run: CaseRun) -> list[tuple[str, str]]:
                 )
             )
 
-    # 10. Tool calls — exact set, `[]` meaning none is allowed
-    expected_tools = set(run.expected_behavior.get("expected_tool_calls") or [])
+    # 10. Tool calls — two relations, not one exact set (revised 2026-07-29)
+    #
+    # This was set equality, and set equality graded the model's *path*. Five live runs
+    # of the same corpus produced four different tool-call profiles and byte-identical
+    # published documents every time: case 2 searched once in one run and three times
+    # in the next, case 3 passed on one run and failed on the next, and in every run
+    # the substitutes, roles and final documents were the same. A grade that alternates
+    # while the product does not is measuring the wrong thing, and the way that gets
+    # resolved in practice is by switching the check off.
+    #
+    # What survives is the part that was always about behavior. `required` is what the
+    # case cannot honestly be solved without — case 4's judge is named only in the
+    # signature block, so classifying him without a search is a guess that happened to
+    # land. `forbidden` is what solving it that way would mean — case 5 must reach its
+    # escalation through `confidence: "low"`, because that is what the pipeline
+    # escalates on (design v2.5); reaching for `escalate_to_human` bypasses the
+    # mechanism and would still satisfy a check that only counted escalations.
+    # Anything neither required nor forbidden is allowed.
     actual_tools = {
         tool for entity in artifact.get("entities", []) for tool in entity.get("tool_calls") or []
     }
-    if actual_tools != expected_tools:
+    missing = sorted(set(run.expected_behavior.get("required_tool_calls") or []) - actual_tools)
+    if missing:
         divergences.append(
             (
                 "tool_calls",
-                f"tool call set {sorted(actual_tools)}, answer key expects "
-                f"{sorted(expected_tools)}",
+                f"required tool call(s) never made: {missing} — the case declares them "
+                f"because it cannot be resolved without them",
             )
+        )
+    used = sorted(set(run.expected_behavior.get("forbidden_tool_calls") or []) & actual_tools)
+    if used:
+        divergences.append(
+            ("tool_calls", f"forbidden tool call(s) made: {used}"),
         )
 
     return divergences

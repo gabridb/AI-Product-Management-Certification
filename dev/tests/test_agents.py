@@ -121,13 +121,20 @@ def test_mock_agent2_reads_the_grammar_fields_instead_of_inferring_them():
 
 
 @pytest.mark.unit
-def test_mock_agent2_carries_the_keys_expected_tool_calls():
+def test_mock_agent2_makes_exactly_the_tool_calls_the_case_requires():
+    """The honest minimum. Since 2026-07-29 the key states what a case *cannot be
+    solved without* rather than an exact set, so the mock does that and nothing more —
+    which satisfies `required_tool_calls` and trips no `forbidden_tool_calls` by
+    construction, on every case."""
+
     key = load_key("case_04_boundary_signature")
     document = load_document("case_04_boundary_signature")
 
     result = MockAgent2(key).classify(entity_for(key, "MALCOLM HARTLEY"), document)
 
-    assert set(result.tool_calls) == set(key["expected_behavior"]["expected_tool_calls"])
+    behavior = key["expected_behavior"]
+    assert set(result.tool_calls) == set(behavior["required_tool_calls"])
+    assert not set(result.tool_calls) & set(behavior["forbidden_tool_calls"])
 
 
 @pytest.mark.unit

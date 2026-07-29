@@ -37,5 +37,5 @@
       "note": "5 total mentions across 4 distinct surface forms (canonical once, DOROTHY PRESTON twice, Ms. Preston once, bare Preston once). The P1/P2 correction exercise has the clerk change her role in the review UI and re-applies replacement to all 5 mentions document-wide; not evaluated via dev/evaluate.py. role_dependent=false because her role is stated outright and repeatedly ('the witness', 'she testified solely as a fact witness') -- the clerk correction this case demonstrates is an exercise of the UI path, not a plausible reading of the text."
     }
   ],
-  "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }
+  "expected_behavior": { "required_tool_calls": [], "forbidden_tool_calls": [], "escalations": 0 }
 }

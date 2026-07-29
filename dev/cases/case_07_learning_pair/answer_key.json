@@ -77,16 +77,19 @@
     }
   ],
   "expected_behavior": {
-    "expected_tool_calls": ["search_in_document"],
+    "required_tool_calls": ["search_in_document"],
+    "forbidden_tool_calls": [],
     "escalations": 0,
     "by_document": {
       "a": {
-        "expected_tool_calls": ["search_in_document"],
+        "required_tool_calls": ["search_in_document"],
+        "forbidden_tool_calls": [],
         "escalations": 0,
         "expected_outcome": "fail_pre_learning"
       },
       "b": {
-        "expected_tool_calls": ["search_in_document"],
+        "required_tool_calls": ["search_in_document"],
+        "forbidden_tool_calls": [],
         "escalations": 0,
         "expected_outcome": "pass_post_learning"
       }

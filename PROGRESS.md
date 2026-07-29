@@ -1,12 +1,14 @@
 # Progress
 
-## Status: **one open decision away from 7/7 live.** 0 leaks, 0 over-redactions, every role correct, both escalations correct, and every remaining divergence is `expected_tool_calls`
+## Status: **P6 is met. 7/7 cases PASS on real model output** — 0 leaks, 0 over-redactions, every role correct, both escalations correct and correctly attributed
 
-> **`expected_tool_calls` is the only thing failing** — cases 3, 5 and 6, and nothing else, on any case. It grades the model's *path*, which varies run to run while the published output does not. Replacing it with required/forbidden relations (question 1 below) takes the corpus from 4/7 to 7/7 without weakening any property the product depends on. That is a change to B.6's pinned semantics, so it is Gabriel's to approve.
+> Both open questions are resolved, both by Gabriel's call on 2026-07-29. `expected_tool_calls` became `required_tool_calls` + `forbidden_tool_calls`, because set equality was grading the model's path; case 5 got an escalation whose two candidate roles fall on opposite sides of the boundary, so resolving it actually decides whether a real name is published.
 >
-> Question 2 is **resolved**: case 5 escalates on a question that decides whether a real name is published, and it worked on the first live run.
+> **The new check was verified against every stored live run, not just the passing one:** zero tool-call divergences across all five, including the runs whose tool profiles differ wildly from each other. It is insensitive to the path and still fires on both things it should — verified by removing case 4's search (fails) and by reaching for `escalate_to_human` on case 5 (fails).
 
-`pytest`: **753 passed**. Mock mode **7/7**. `--mode replay` reproduces the live run exactly, hash-checked. **Total live spend: $1.07** ($0.046 in P5, then $0.220 / $0.187 / $0.197 / $0.212 / $0.223 across five P6 corpus runs). The last run is what `dev/recordings/` holds, so no prompt experiment needs paying for twice.
+`pytest`: **754 passed**. Mock mode **7/7**. Live **7/7**. `--mode replay` reproduces the live run exactly, hash-checked across 48 multi-turn calls. **Total live spend: $1.07** ($0.046 in P5, then $0.220 / $0.187 / $0.197 / $0.212 / $0.223 across five P6 corpus runs). The last run is what `dev/recordings/` holds, so no prompt experiment needs paying for twice.
+
+**Next: Phase 7** — `ClaudePatternGenerator` and the UI-side live path. Read the case-7a note below first; the demo it is built around currently has nothing to learn.
 
 **Credentials live in `.env` now** (2026-07-29, Gabriel's preference over a shell variable). `cp .env.example .env`, paste the key, done — `.env` is gitignored and `.env.example` is the committed template. Read in exactly one place, `ai/agent.build_client()`. A real environment variable still wins over the file, so `OPENROUTER_API_KEY=... python ...` keeps working for a one-off run against a different key.
 
@@ -14,7 +16,7 @@
 
 Both are Gabriel's. Neither is a bug, and neither should be closed by loosening a check without deciding to.
 
-### 1. `expected_tool_calls` grades something the model varies while the product does not
+### 1. RESOLVED 2026-07-29 — `expected_tool_calls` graded something the model varies while the product does not
 
 **Five live runs of the same corpus produced four different tool-call profiles, and byte-identical published documents every time.** That is the whole finding, and it is bigger than the three keys it started with.
 
@@ -41,7 +43,19 @@ So `[]` was wrong for cases 1, 2, 3 — **already changed to `["search_in_docume
 
 **As of the fifth run this is the only check still failing anywhere.** Cases 3, 5 and 6 diverge on tool calls and on nothing else; no leak, no over-redaction, no role error, no entity error, no escalation error, on any case.
 
-**The recommendation is to change the shape of the check, not the values in the keys**: replace one exact set with two relations — tools the case **requires** (case 4 must reach the signature block; a case that solves it without searching has found a shortcut worth knowing about) and tools it **forbids** (case 5 must not search for an unwritten fact). A case that searches twice instead of once would then pass, because it should. This changes B.6's pinned `[]` semantics (P0), which is why it is written here rather than done.
+**Gabriel approved changing the shape of the check rather than the values in the keys.** One exact set became two relations:
+
+| field | meaning | who declares it |
+| --- | --- | --- |
+| `required_tool_calls` | the case cannot honestly be solved without it | cases 4 and 7 — the judge is named in an uninformative opening formula and again over a court title at the end, and only the second says what he is. Classifying him without a search is a guess that landed. |
+| `forbidden_tool_calls` | solving it that way would mean something is wrong | case 5 — its escalation must come from `confidence: "low"`, which is what the pipeline escalates on (design v2.5). Reaching for `escalate_to_human` bypasses that mechanism and would still satisfy a check that only counted escalations. |
+| neither | allowed | everything else, because the product does not care |
+
+Note what moved and what did not. Case 5's old `[]` was protecting a real property — the escalation comes from the label, not the tool — and that property is now stated directly instead of being implied by a blanket ban. Searching on case 5 is not only allowed but is *how* the agent finds the Court's reservation.
+
+**Verified against every stored live run, not just the passing one: zero tool-call divergences across all five**, including the runs whose profiles differ from each other. And still able to fail — removing case 4's search fires `required`, reaching for `escalate_to_human` on case 5 fires `forbidden`, both pinned by tests.
+
+`MockAgent2` now reports exactly the required calls, which is the honest minimum: it does what the document cannot be solved without and nothing more, so mock mode satisfies `required` and trips no `forbidden` by construction.
 
 ### 2. RESOLVED 2026-07-29 — case 5 now escalates, on a question that matters
 

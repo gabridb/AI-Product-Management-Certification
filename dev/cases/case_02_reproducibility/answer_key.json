@@ -15,5 +15,5 @@
       "note": "Full canonical form appears once in the caption; two more mentions as PAUL GUALTIERI in the body; closes as Mr. Gualtieri. 4 mentions, 3 distinct surface forms. Kept deliberately minimal (a single tracked entity) since this case's only job is proving reproducibility (run twice, byte-identical output), not exercising role coverage -- that is case_01's job and is otherwise unit-tested directly, per the v1.7 case-set reduction. CHANGED 2026-07-27: the middle variant was 'PAULIE GUALTIERI'; 'Paulie' is a nickname, not a substring of the canonical form, so linking the two is a nontrivial coreference judgment -- exactly what does not belong in the one case whose job is byte-identical reproducibility. Narrowed to 'PAUL GUALTIERI'; the Sopranos flavor stays in the surrounding text. Also 2026-07-27: the arresting officer, previously named 'Officer R. Molinari' as color, is now unnamed, so this document contains no named person other than the tracked defendant and the key is exhaustive over it."
     }
   ],
-  "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }
+  "expected_behavior": { "required_tool_calls": [], "forbidden_tool_calls": [], "escalations": 0 }
 }

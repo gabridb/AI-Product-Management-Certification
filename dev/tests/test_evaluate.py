@@ -199,37 +199,51 @@ def test_an_escalation_count_mismatch_is_reported(runs):
     assert any("escalation" in d for d in divergences), divergences
 
 
-def test_an_unexpected_tool_call_is_reported(runs):
-    """The set is exact in both directions: a tool the key does not list is a
-    divergence, and `expected_tool_calls: []` still means none is allowed (P0, pinned
-    semantics).
+def test_a_required_tool_call_that_never_happened_is_reported(runs):
+    """`required_tool_calls` is the half with teeth: case 4's judge is only identified
+    in the signature block, so an agent that classifies him without ever searching did
+    not read the evidence — it guessed and happened to be right."""
 
-    Case 3 used to be the `[]` case here. It expects one `search_in_document` since
-    2026-07-29 — not because the checker softened, but because the agent is handed the
-    paragraph around a captioned party's first mention, which is the court header and
-    states no role. So the tampering is now a *second*, unlisted tool rather than a
-    first one.
+    def skip_the_search(artifact):
+        for entity in artifact["entities"]:
+            entity["tool_calls"] = []
+
+    divergences = grade(tampered(runs["case_04_boundary_signature"], skip_the_search))
+
+    assert any("required" in d and "search_in_document" in d for d in divergences), divergences
+
+
+def test_a_forbidden_tool_call_is_reported(runs):
+    """The other half. Case 5 must reach its escalation through `confidence: "low"`,
+    which is what the pipeline escalates on (design v2.5) — reaching for
+    `escalate_to_human` instead bypasses the mechanism the product is built around,
+    and would pass a check that only counted escalations."""
+
+    def reach_for_the_tool(artifact):
+        artifact["entities"][0]["tool_calls"] = ["escalate_to_human"]
+
+    divergences = grade(tampered(runs["case_05_escalation"], reach_for_the_tool))
+
+    assert any("forbidden" in d and "escalate_to_human" in d for d in divergences), divergences
+
+
+def test_an_extra_tool_call_is_not_a_divergence(runs):
+    """The change of shape, and the reason for it (2026-07-29).
+
+    Exact-set equality graded the model's *path*. Five live runs of the same corpus
+    produced four different tool-call profiles and byte-identical published documents
+    every time — case 2 searched once in one run and three times in the next and
+    published the same bytes, and case 3 passed on one run and failed on the next.
+    A grade that alternates while the product does not is not measuring the product.
+    So a tool that is neither required nor forbidden is simply allowed.
     """
 
-    def call_another_tool(artifact):
+    def search_as_well(artifact):
         artifact["entities"][0]["tool_calls"] = ["search_in_document", "lookup_registry"]
 
-    divergences = grade(tampered(runs["case_03_boundary_self_represented"], call_another_tool))
+    divergences = grade(tampered(runs["case_03_boundary_self_represented"], search_as_well))
 
-    assert any("tool call" in d for d in divergences), divergences
-
-
-def test_a_case_that_forbids_tools_still_fails_on_one(runs):
-    """The `[]` semantics kept under test, on a case that still declares it: case 5's
-    role turns on a fact the document withholds, and no number of searches finds what
-    was never written."""
-
-    def call_a_tool(artifact):
-        artifact["entities"][0]["tool_calls"] = ["search_in_document"]
-
-    divergences = grade(tampered(runs["case_05_escalation"], call_a_tool))
-
-    assert any("tool call" in d for d in divergences), divergences
+    assert not any("tool" in d for d in divergences), divergences
 
 
 def test_a_collateral_edit_to_the_document_is_reported(runs):

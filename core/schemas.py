@@ -284,9 +284,28 @@ def validate_answer_key(data: dict) -> list[str]:
 def _validate_expected_behavior(behavior: dict, path: str, errors: list[str]) -> None:
     """The expected_behavior block, shared by the root and each by_document entry."""
 
-    tool_calls = _require(behavior, "expected_tool_calls", list, errors, path)
-    if tool_calls is not None and not all(isinstance(t, str) for t in tool_calls):
-        errors.append(f"{path}.expected_tool_calls: all entries must be strings")
+    # Tool expectations are two relations, not one exact set (B.6, revised 2026-07-29).
+    # `expected_tool_calls` used to be graded by set equality, which turned out to be
+    # an assertion about the model's *path*: five live runs of the same corpus produced
+    # four different tool-call profiles and byte-identical published documents every
+    # time. `required` is what the case cannot be solved without; `forbidden` is what
+    # solving it that way would mean; everything else is allowed, because the product
+    # does not care and neither should the grade.
+    for field in ("required_tool_calls", "forbidden_tool_calls"):
+        tool_calls = _require(behavior, field, list, errors, path)
+        if tool_calls is None:
+            continue
+        if not all(isinstance(t, str) for t in tool_calls):
+            errors.append(f"{path}.{field}: all entries must be strings")
+    required = behavior.get("required_tool_calls") or []
+    forbidden = behavior.get("forbidden_tool_calls") or []
+    if isinstance(required, list) and isinstance(forbidden, list):
+        both = sorted(set(required) & set(forbidden))
+        if both:
+            errors.append(
+                f"{path}: {both} listed as both required and forbidden — the case cannot "
+                f"be passed either way"
+            )
 
     escalations = _require(behavior, "escalations", int, errors, path)
 

@@ -30,9 +30,7 @@
       "substitute": "Richard Thomas Sullivan",
       "substituted": true,
       "title": "Mr.",
-      "tool_calls": [
-        "search_in_document"
-      ],
+      "tool_calls": [],
       "turns": 1,
       "variants": [
         "MICHAEL REYES",
@@ -61,9 +59,7 @@
       "substitute": null,
       "substituted": false,
       "title": "Judge",
-      "tool_calls": [
-        "search_in_document"
-      ],
+      "tool_calls": [],
       "turns": 1,
       "variants": []
     },
@@ -89,9 +85,7 @@
       "substitute": null,
       "substituted": false,
       "title": null,
-      "tool_calls": [
-        "search_in_document"
-      ],
+      "tool_calls": [],
       "turns": 1,
       "variants": []
     },
@@ -117,9 +111,7 @@
       "substitute": null,
       "substituted": false,
       "title": null,
-      "tool_calls": [
-        "search_in_document"
-      ],
+      "tool_calls": [],
       "turns": 1,
       "variants": []
     },
@@ -146,9 +138,7 @@
       "substitute": null,
       "substituted": false,
       "title": "Dr.",
-      "tool_calls": [
-        "search_in_document"
-      ],
+      "tool_calls": [],
       "turns": 1,
       "variants": [
         "Dr. Foss"

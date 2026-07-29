@@ -43,9 +43,7 @@
       "substitute": "Gerald Harold Caldwell",
       "substituted": true,
       "title": "Mr.",
-      "tool_calls": [
-        "search_in_document"
-      ],
+      "tool_calls": [],
       "turns": 1,
       "variants": [
         "DANIEL ASHWORTH",

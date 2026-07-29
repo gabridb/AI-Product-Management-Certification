@@ -37,5 +37,5 @@
       "note": "In the body he is a bare name in the courtroom with no role-revealing verb; only the closing signature block ('Judge, Superior Court') reveals he is the presiding judge who signs the order. The literal token 'Judge' is present in that signature block, which is what makes this trap resolvable by search_in_document -- deliberately easier than case_07's pair, whose signature blocks read 'Presiding, Department N' with no 'Judge' token at all (see that case's key). Video demo Beat A. RENAMED 2026-07-27 from RICHARD HARTLEY: 'Richard' is a first name in names.json's substitute pool. role_dependent=true because a plausible misread (a party or witness present in the courtroom) puts him above the BOUNDARY and over-redacts the signing judge."
     }
   ],
-  "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }
+  "expected_behavior": { "required_tool_calls": ["search_in_document"], "forbidden_tool_calls": [], "escalations": 0 }
 }

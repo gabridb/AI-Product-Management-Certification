@@ -70,5 +70,5 @@
       "note": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), and that sentence IS this entity's first mention, so this one needs no search -- expected_tool_calls is a per-document set (B.6), and the document's set is ['search_in_document'] because the captioned parties need one."
     }
   ],
-  "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }
+  "expected_behavior": { "required_tool_calls": [], "forbidden_tool_calls": [], "escalations": 0 }
 }

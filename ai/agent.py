@@ -245,9 +245,11 @@ class MockAgent2(Agent2):
             # confidently, because the key *is* the ground truth.
             confidence="low" if category == "low_confidence" else "high",
             # Attribution of a tool call to a particular entity is not something the
-            # key expresses — `expected_tool_calls` is a per-document set (B.6). The
-            # mock reports the whole set on every entity; the evaluator compares sets.
-            tool_calls=list(self._behavior.get("expected_tool_calls") or []),
+            # key expresses — the tool fields are per-document (B.6). The mock reports
+            # exactly what the case *requires*, which is the honest minimum: it does
+            # what the document cannot be solved without and nothing more, so mock mode
+            # satisfies `required_tool_calls` and trips no `forbidden_tool_calls`.
+            tool_calls=list(self._behavior.get("required_tool_calls") or []),
             turns=1,
             escalated=category is not None and category != "low_confidence",
             escalation=(
