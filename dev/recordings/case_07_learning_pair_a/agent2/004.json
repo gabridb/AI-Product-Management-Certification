@@ -1,0 +1,73 @@
+{
+  "request_hash": "0bd3cac834fb6e9363e98e1bef6badac3d7197fef1dc46cbba3e306bca7ddca7",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "I need to correct my classification. NORTHGATE HOLDINGS LLC is a legal entity (a company), not a natural person, so the gender and structure fields should reflect that:",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01DuZPHw4ekPJHJWMVa7C6hp",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "defendant",
+            "legal_entity"
+          ],
+          "entity": "NORTHGATE HOLDINGS LLC",
+          "gender": "not_applicable",
+          "justification": "The case caption identifies \"PELLETIER BAKERY LLC v. NORTHGATE HOLDINGS LLC\" and the text states \"the motion, which was filed by the defendant on February 9, 2024, and opposed by the plaintiff on March 4, 2024,\" establishing NORTHGATE HOLDINGS LLC as the defendant in this civil action.",
+          "structure": {
+            "first_names": 0,
+            "married_surname": false,
+            "surnames": 0
+          },
+          "title": null,
+          "variants": [
+            "the defendant"
+          ]
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785333676-rsAP6wvgr93gGEpmRVp3",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.004958,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.0016,
+        "upstream_inference_cost": 0.004958,
+        "upstream_inference_prompt_cost": 0.003358
+      },
+      "inference_geo": null,
+      "input_tokens": 3358,
+      "is_byok": false,
+      "output_tokens": 320,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

@@ -26,7 +26,95 @@ from __future__ import annotations
 
 import re
 
-from core.substitutes import variant_map
+from core.registry import normalize
+from core.schemas import PRECEDENCE
+from core.substitutes import TITLE_TOKENS, variant_map
+
+# Words a surface form can contain without naming anybody. Three closed sets, none of
+# them maintained here: the design's own 16-role precedence list broken into words (so
+# "the defendant" and "the expert witness" are read as descriptions of a role rather
+# than as names, and a role added to PRECEDENCE is covered without a second edit), the
+# honorifics `core/substitutes.py` already copies across verbatim precisely because
+# they carry no personal data, and the handful of English function words that would
+# otherwise let a form match on "the" alone against an organization like
+# "THE ESTATE OF ...".
+#
+# The cost is a surname that happens to be a title word — a witness named Justice
+# would have one fewer name token than she has words. Nothing here rejects her; it
+# only means a form has to carry some *other* part of her name to count.
+NON_NAME_TOKENS = frozenset(
+    {word for role in PRECEDENCE for word in role.split("_")}
+    | set(TITLE_TOKENS)
+    | {"the", "a", "an", "of", "and", "for", "in", "on", "to", "v", "vs"}
+)
+
+_WORDS = re.compile(r"[^\W\d_]+")
+
+
+def name_tokens(text: str) -> set[str]:
+    """The §T.6-normalized words in `text` that could belong to somebody's name.
+
+    Single letters are not among them. An initial stands *for* a name word without
+    being one, and counting it would make "Officer T. Kowalski" — the form the
+    add-missed-entity demo is built on — fail to match "MARCUS KOWALSKI" over a
+    letter that names nobody.
+    """
+
+    words = {word for word in _WORDS.findall(normalize(text)) if len(word) > 1}
+    return words - NON_NAME_TOKENS
+
+
+def is_surface_form(canonical: str, form: str) -> bool:
+    """Is `form` a way of writing the name in `canonical`, and nothing more?
+
+    The guard between "a shorter way of writing this person's name" and "a phrase
+    that happens to refer to them". Both are true of `"the defendant"`, and only the
+    first may be handed to `apply_replacements` — the engine replaces every
+    occurrence of every form it is given, so accepting a role noun rewrites the whole
+    document around it. The first live corpus run (P6, 2026-07-29) produced exactly
+    that: 19 substituted mentions of a defendant named 4 times, and a §T.4.4
+    collateral failure on 6 of 8 documents.
+
+    The rule is containment, not overlap: every name word in `form` has to be one of
+    the canonical's. Overlap was the first attempt and it is too generous by exactly
+    the amount that matters — "the defendant property management company" shares
+    *property* and *management* with "OAKRIDGE PROPERTY MANAGEMENT", so it would have
+    been replaced as if it named the company. Containment costs nothing real: a form
+    that adds words *around* the name ("Assistant District Attorney ELENA VOSS") is
+    rejected here and still gets replaced, because the canonical matches inside it and
+    a title is copied across verbatim anyway. What containment keeps is the form the
+    canonical *cannot* reach — the bare surname, the shortened name — which is where
+    the mentions actually are. Checked against all seven answer keys: every variant a
+    human wrote satisfies it.
+
+    Deliberately not symmetric with what a *human* would call a reference. Coreference
+    is a judgment; comparing name words is arithmetic, and CLAUDE.md puts the
+    arithmetic in `core/`. A form this rejects is a form the clerk can still add by
+    hand — the flow the plan already relies on for Agent 1's misses — whereas a form
+    it wrongly accepts is published text nobody can get back.
+    """
+
+    tokens = name_tokens(form)
+    return bool(tokens and tokens <= name_tokens(canonical))
+
+
+def fullest_name(forms: list[str]) -> str:
+    """The form that carries the most of somebody's name, for B.1's canonical.
+
+    "Fullest" measured in name words, then in the *absence* of everything else, then
+    in characters. Plain length was the earlier rule and it is a proxy that a title
+    breaks in the one direction that matters: "Officer MARCUS KOWALSKI" is six
+    characters longer than "MARCUS KOWALSKI" and is not a fuller name, and a canonical
+    wearing a rank cannot be matched against the same person's shorter mentions —
+    which is the a1.0 leak, arrived at from the other end (P6, 2026-07-29).
+    """
+
+    def rank(form: str) -> tuple[int, int, int]:
+        words = _WORDS.findall(normalize(form))
+        names = name_tokens(form)
+        return (len(names), -(len(words) - len(names)), len(form))
+
+    return max(forms, key=rank)
 
 
 def apply_replacements(document: str, mapping: dict[str, str]) -> str:

@@ -1,0 +1,70 @@
+{
+  "request_hash": "5a32a561cdc90627410e868bf710c7dfbeb7aae89b685e62f114e3c51696cf8f",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "I need to determine the role of PELLETIER BAKERY LLC in this court document.\n\nFrom the surrounding text, I can see:\n1. This is a civil case caption: \"PELLETIER BAKERY LLC v. NORTHGATE HOLDINGS LLC\"\n2. The document is an \"ORDER ON MOTION FOR SUMMARY JUDGMENT\"\n3. The text mentions \"the motion, which was filed by the defendant on February 9, 2024, and opposed by the plaintiff on March 4, 2024\"\n\nIn a civil case caption with \"v.\" (versus), the party listed first is the plaintiff and the party listed second is the defendant. PELLETIER BAKERY LLC appears first in the caption, making it the plaintiff.\n\nHowever, I need to verify the structure and confirm this is a legal entity:\n- PELLETIER BAKERY LLC is clearly a company name (indicated by \"LLC\" - Limited Liability Company)\n- As a legal entity, it cannot have a gender or personal name structure\n- The role is `legal_entity` (not `plaintiff`, since organizations are never classified as plaintiff or defendant in this system)\n\nLet me emit the classification:",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_0127hghnR45VpgyTSXYjLtiG",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "legal_entity"
+          ],
+          "entity": "PELLETIER BAKERY LLC",
+          "gender": "not_applicable",
+          "justification": "PELLETIER BAKERY LLC is named as the first party in the civil case caption \"PELLETIER BAKERY LLC v. NORTHGATE HOLDINGS LLC\" and is identified as an LLC, making it a legal entity that is a party to the litigation.",
+          "structure": {
+            "first_names": 0,
+            "married_surname": false,
+            "surnames": 0
+          },
+          "title": null,
+          "variants": []
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335310-vzohijqLbYpnI9CBp8wQ",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005652,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.002605,
+        "upstream_inference_cost": 0.005652,
+        "upstream_inference_prompt_cost": 0.003047
+      },
+      "inference_geo": null,
+      "input_tokens": 3047,
+      "is_byok": false,
+      "output_tokens": 521,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

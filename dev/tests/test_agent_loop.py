@@ -33,11 +33,12 @@ from ai.agent import (
     classify,
     load_prices,
     price_of,
+    request_hash,
     surrounding_paragraph,
     validate_classification_output,
     zone_label,
 )
-from conftest import ScriptedClient, text_reply, tool_reply, valid_classification
+from conftest import ScriptedClient, sdk_reply, text_reply, tool_reply, valid_classification
 from core.registry import CostTrace, DocumentRegistry, Trace
 from core.schemas import Entity
 
@@ -233,6 +234,76 @@ def test_recorder_replay_round_trip_is_identical(tmp_path):
     )
 
     assert replayed == live
+
+
+def test_a_recorded_sdk_turn_replays_to_the_same_request(tmp_path):
+    """The regression test for P6's replay bug, and the one shape the round-trip test
+    above cannot see.
+
+    `test_recorder_replay_round_trip_is_identical` records `ai.agent.Message` objects
+    and replays them into the same dataclasses, so both sides agree by construction.
+    Live, the blocks are `anthropic.types` models — a different class, with extra
+    fields and a different `str()`. The loop put those objects straight into its
+    message history, so **every turn after the first** hashed differently on replay
+    than it had live, and the whole corpus was unreplayable (2026-07-29).
+
+    Two turns is the minimum that shows it: turn 2 is the first request whose history
+    contains an assistant block.
+    """
+
+    scripted = [
+        sdk_reply([("text", "Let me check."), ("tool_use", "lookup_registry", {"name": "X"}, "toolu_a")]),
+        sdk_reply([("tool_use", "emit_classification", valid_classification(), "toolu_b")]),
+    ]
+    recorder = Recorder(ScriptedClient(scripted), tmp_path, agent="agent2")
+    live = classify(entity(), "Ms. Preston testified.", client=recorder, registry=DocumentRegistry())
+
+    replayed = classify(
+        entity(), "Ms. Preston testified.",
+        client=ReplayClient(tmp_path, agent="agent2"), registry=DocumentRegistry(),
+    )
+
+    assert replayed == live
+    assert live.turns == 2
+
+
+def test_the_message_history_carries_wire_form_blocks_not_client_objects(tmp_path):
+    """Why the test above passes: what the loop appends is JSON, whatever came back.
+
+    Pinned directly as well as through replay, because the round trip only proves the
+    two sides *agree* — this proves what they agree on is the API's own wire form, so
+    a third client shape (a future SDK version, a different provider skin) lands in
+    the same place instead of quietly starting a fourth.
+    """
+
+    client = ScriptedClient(
+        [
+            sdk_reply([("tool_use", "lookup_registry", {"name": "X"}, "toolu_a")]),
+            sdk_reply([("tool_use", "emit_classification", valid_classification(), "toolu_b")]),
+        ]
+    )
+    classify(entity(), "Ms. Preston testified.", client=client, registry=DocumentRegistry())
+
+    history = client.requests[-1]["messages"]
+    assistant = [message for message in history if message["role"] == "assistant"]
+    assert assistant, "the second request must carry the first turn's assistant message"
+    assert assistant[0]["content"] == [
+        {"type": "tool_use", "id": "toolu_a", "name": "lookup_registry", "input": {"name": "X"}}
+    ]
+    # And the whole request is plain JSON, which is what makes its hash stable.
+    json.dumps(client.requests[-1])
+
+
+def test_request_hash_refuses_to_fingerprint_a_non_json_request():
+    """A stringified object is a hash that *looks* stable and is not.
+
+    `default=str` used to swallow exactly the objects that caused the bug above, so a
+    mismatch surfaced as an unexplained replay failure rather than at the point the
+    unhashable thing entered the request.
+    """
+
+    with pytest.raises(TypeError):
+        request_hash({"model": "m", "messages": [{"role": "assistant", "content": object()}]})
 
 
 def test_replay_raises_when_the_recording_runs_out(tmp_path):

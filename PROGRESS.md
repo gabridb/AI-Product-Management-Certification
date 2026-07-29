@@ -1,12 +1,49 @@
 # Progress
 
-## Status: Phase 6's code is complete and green offline — `ClaudeAgent2`, the system prompt, and live/replay wired end to end. **Its exit criterion is unrun: `.env` holds an empty key**
+## Status: P6's exit criterion has been run, twice. **Cases 4, 6, 7a and 7b PASS live; 0 leaks, 0 over-redactions across all 8 documents.** Cases 1, 2, 3 and 5 fail on `expected_tool_calls`, and that is now a question for Gabriel, not a bug
 
-> **Paste a fresh OpenRouter key into `.env` to finish P6.** `OPENROUTER_API_KEY=` is present but empty (the P5 key was wiped from disk after that run, by design). Nothing else blocks the phase: `python dev/evaluate.py --cases all --mode live` is wired, tested and waiting. Issue the key at `openrouter.ai/keys` — the 2026-07-29 one was pasted into a chat transcript and should not be reused.
+> **Two decisions are waiting**, both of them about what the answer keys should say rather than about code — see "The two open questions" below. Everything the run found that *was* code has been fixed: five defects, four of them invisible to every mock-mode green this repo has ever had.
+
+**Total live spend to date: $0.46** ($0.046 in P5, $0.220 on the first P6 corpus run, $0.187 on the second). Both P6 runs are recorded in `dev/recordings/`; the second is committed and replays byte-for-byte at zero cost.
 
 **Credentials live in `.env` now** (2026-07-29, Gabriel's preference over a shell variable). `cp .env.example .env`, paste the key, done — `.env` is gitignored and `.env.example` is the committed template. Read in exactly one place, `ai/agent.build_client()`. A real environment variable still wins over the file, so `OPENROUTER_API_KEY=... python ...` keeps working for a one-off run against a different key.
 
+## The two open questions
+
+Both are answer-key questions, both are Gabriel's under the authorship-split rule, and neither should be closed by loosening `dev/evaluate.py`.
+
+**1. `expected_tool_calls: []` is unachievable for a captioned party (cases 1, 2, 3).** Every one of these three fails on a single `search_in_document` call, and the agent is right to make it. Agent 2 is handed the paragraph around an entity's *first* mention; for a captioned party that paragraph is the caption, and the caption states no role. Case 3's key reasons that "both roles are stated in the opening sentence, so the case stays zero-tool-calls" — true of the document, and the agent never sees that sentence. Verbatim, the entire context case 3's agent got for `DANIEL ROSS ASHWORTH`:
+
+```
+IN THE CIRCUIT COURT
+CASE NO. 24-CR-04187
+
+STATE v. DANIEL ROSS ASHWORTH
+
+ORDER ON MOTION TO CONTINUE TRIAL
+```
+
+Three options, in the order they seem defensible:
+  - **Change the three keys to expect `["search_in_document"]`.** Honest about what the design actually does — the bounded window plus a tool is the architecture, and a captioned party is precisely the case it was built for.
+  - **Raise `CONTEXT_CHARS` (600) so the first body paragraph fits.** Costs the §T.8 anti-theater property: case 4's agent currently sees 8% of its document, which is what makes `search_in_document` a real lookup rather than a re-read.
+  - **Move the first mention out of the caption in those documents.** Rewrites three case documents to protect an expectation, which is backwards.
+
+**2. Case 5's premise no longer holds: the model resolves KATIA confidently.** The key wants one `low_confidence` escalation, on the reasoning that her age is undocumented so minor-vs-adult is unresolvable. Live, the agent searched, read `IN RE: WELFARE OF A CHILD` plus the emergency removal, the kinship placement and the appointed counsel, and returned `minor` at high confidence — with a justification citing all four. It is not obviously wrong. The escalation demo (video Beat B) needs *an* unresolvable entity; either the document has to stop answering the question it poses, or case 5 needs a different unresolvable fact. **Do not fix this by loosening the checker** — an escalation the grader accepts without one having happened is worse than a failing case.
+
+A third thing to know, not a question: **case 7a passes now.** The learning pair is built on document A being misclassified pre-learning so that a correction has something to teach; the agent classified `ROSALIND OYELARAN` correctly on the first try. P7's demo climax needs A to fail, so that case's design needs a look before P7, not after.
+
 ## Done
+
+- **P6's exit criterion run, and what the first real corpus run cost to learn** (2026-07-29). `pytest`: **747 passed** (was 672), mock mode still 7/7, live **4 of 8 documents clean** with **0 leaks and 0 over-redactions** corpus-wide. Two live runs, $0.41 between them. The headline: **mock mode was green for four phases while five real defects sat underneath it**, and only one of the five was in the model.
+  - **The corpus could not be replayed at all, and the hash said so without saying why.** Agent 2's conversations are multi-turn, so every request after the first carries the model's own previous turn — and the loop appended the *SDK's* content-block objects, while a recording rebuilds into this module's dataclasses. `request_hash` stringified whichever it got (`default=str`), so the same conversation fingerprinted two ways and every second turn mismatched. `wire_block`/`assistant_turn` put the API's own wire form in the history instead, so live and replay build byte-identical requests; `request_hash` now refuses a non-JSON request rather than hashing its repr. **P4's round-trip test could never have caught this**: it records `ai.agent.Message` and replays into the same classes, so both sides agreed by construction. `conftest.sdk_reply` builds turns from the real `anthropic.types` classes, which is the only shape that shows it.
+  - **`"the defendant"` was reported as a surface form, and the engine replaced every occurrence.** 19 substituted mentions of a defendant the key names 4 times; a published sentence reading "Richard Thomas Sullivan moved to suppress"; §T.4.4 collateral failures on 6 of 8 documents. This is **a1.1's leak fix over-generalized** — P5 told the model that short forms carry most of the mentions, and it took role nouns to be short forms. `core/replace.is_surface_form` is the floor now, applied at both places a variant can enter (`ClaudeAgent1`, `merged_variants`), and it is **containment, not overlap**: every name word in the form must be one of the canonical's. Overlap was the first attempt and let `"the defendant property management company"` through on *property* and *management*. Verified against all seven answer keys — every variant a human wrote satisfies containment, which is what chose it. The non-name vocabulary is assembled rather than maintained: `PRECEDENCE` split into words, `core/substitutes.TITLE_TOKENS`, and a dozen function words. Single letters are excluded so `"Officer T. Kowalski"` still matches.
+  - **The pipeline handed four entities their titles back, after the prompt correctly took them off.** a1.1 obeyed perfectly on all 8 documents — every canonical clean, titles in variants. Then `assemble_entities` re-picked the canonical as `max(surface_forms, key=len)` **on every entity rather than on merged ones**, and `"Officer MARCUS KOWALSKI"` is longer than `"MARCUS KOWALSKI"`. That is a1.0's failure arrived at from the other end, and it was in `core/`, not in the prompt — worth remembering the next time output looks like a model problem. A reported canonical now stands unless there is a fold to reconcile, and a fold uses `fullest_name`, which counts name words before characters.
+  - **Agent 2 could rename an entity Agent 1 found.** B.3 has it echo the name back; the loop believed the echo, so two entities were quietly cleaned (`"defense counsel GORDON WHITLOCK"` → `"GORDON WHITLOCK"`) and two were not, while `positions`, the substitute's shape and every replaced mention still came from Agent 1's string. Same rule as `merged_variants`, same reason — identity is a finding, the role is the judgment.
+  - **The grader was grading the answer keys.** §T.4.4 masked the source with the key's forms and the output with the agent's, so an agent that reports a form the key omits (case 1's key gives `RENATA IBARRA` no variants; `"Judge RENATA IBARRA"` is in the text) left a word standing on one side and blanked on the other. It fired on six documents whose remainders were character-identical. One list of forms, both sides.
+  - **Prompt p1.1 — three rules, each traceable to a document that failed.** An organization that is a party was reported `defendant`, which is true in English and which B.3 rejects for having no gender and no first name — twice, so `DELACROIX FARMS LLC` and `NORTHGATE HOLDINGS LLC` escalated to a clerk for a question needing no human at all; the prompt now says a company is never `defendant` or `plaintiff` **and why**. Case 4's plaintiff is named in the caption and gendered nine lines later, and p1.0's "do not search for a fact the document never states" was read as covering gender, producing an `indeterminate_gender` escalation on a document that says "he" six times. And `lookup_registry` was sold as "cheaper than reasoning it out", which invited calling it every time — it holds entities *already classified in this run*, so a lookup of the entity just handed over always misses. **All three landed:** case 4 went from 5 divergences to 0, 7a from 4 to 0, and the corpus from 4 escalations to 0.
+  - **Tier L3 for Agent 2 is online** — `dev/tests/test_replay_agent2.py`, **41 tests**, no key, no network, 0.5s. It replays the committed recordings through the real `ClaudeAgent2` *and the real pipeline*, because the hash only means something if the requests are assembled the way the live run assembled them. Rewording one sentence of `AGENT2_SYSTEM` fails **40 of 41** (verified). It asserts the two things no mock can: that a real model's roles produce no leak, and that its echo cannot shorten Agent 1's list.
+  - **`dev/evaluate.py --mode replay` reproduces the live run exactly** — same 3/7, same entities, same reported cost, hash checking armed across 40 multi-turn calls. That is the wire-form fix proven against real responses rather than against test doubles.
+  - **What the second live run left:** 4 divergences across 8 documents, all of them `expected_tool_calls` or case 5's missing escalation. No leak, no over-redaction, no role error, no unexpected entity. See "The two open questions" above.
 
 - **Phase 6 (code) — `ClaudeAgent2`, the system prompt, and the mode switch made real** (2026-07-29). `pytest`: **672 passed** (was 647), `dev/evaluate.py --cases all --mode mock` still 7/7. **Zero API calls** — every line below was built and verified against `ScriptedClient`. The phase's *exit criterion* (cases 1–5 green in live mode) has not been run; see the banner above.
   - **`AGENT2_SYSTEM` is the phase's real artifact**, and it was written to P5's lesson: say *why* a rule exists, because a1.1 fixed a leak by explaining that short forms are the bulk of the mentions, not by adding a constraint. So the prompt says what each field is *for* — the grammar fields are what a substitute name is built from, `detected_roles` is a list because ranking roles is code's job, low confidence routes to a clerk instead of failing.
@@ -183,30 +220,23 @@
 
 ## Next step
 
-**One command, once there is a key.** P6's code is done and green offline; what has not happened is the only thing that can settle whether the prompt works:
+**Answer the two questions above.** They are the whole distance between 4 of 8 documents clean and P6 closed, and both are about what the keys should say. No code change is waiting on anything else: `pytest` is 747 green, mock mode is 7/7, live is 0 leaks and 0 over-redactions, and `--mode replay` reproduces the live run exactly at zero cost, so any prompt experiment can be graded offline before it is paid for.
+
+Re-running live after a key edit is one command; it re-records, which is what keeps tier L3 honest:
 
 ```sh
-# paste a fresh key into .env first — OPENROUTER_API_KEY= is currently empty
-python dev/evaluate.py --cases all --mode live      # est. ~$0.10-0.15, records every call
+python dev/evaluate.py --cases all --mode live      # ~$0.19, records every call
+python dev/evaluate.py --cases all --mode replay    # free, must reproduce the above exactly
 ```
 
-That is P6's exit criterion (cases 1, 2, 3, 4 and 5 PASS; case 6 is UI-only and case 7 is P7's). Note it processes **all eight documents** even with `--cases` narrowed, because substitutes come off one shared assigner — grading a subset of a different corpus would not be grading this one.
-
-**What to look at when it comes back**, in the order the cases are likely to bite:
-
-1. **Case 5 (`expected_tool_calls: []` + 1 escalation).** The prompt tells the agent to prefer a low-confidence emission over `escalate_to_human`, and not to search for facts the document never states — KATIA's age is exactly such a fact. If it searches anyway, the tool-call check fails on a case the agent got *right*, and the honest question becomes whether the key's `[]` is what P6 should be held to. Do not "fix" it by loosening the checker.
-2. **Case 3 (zero tool calls).** Both roles are stated in the opening sentence, so a search means the "do not confirm what you already know" rule is not landing.
-3. **Case 4 (`search_in_document` expected).** The inverse: the judge's first mention is deliberately uninformative and the signature block is the answer. No search here means the tool guidance is too discouraging — these two cases pull in opposite directions and are the calibration.
-4. **Every entity's `variants`**, against `dev/recordings/`. `merged_variants` should make a dropped form impossible, but P5's leak was found by *reading the output*, not by the tests passing.
-
-Then commit `dev/recordings/<case>/agent2/` and add `dev/tests/test_replay_agent2.py` in the shape of `test_replay_agent1.py` — that is what puts Agent 2 into tier L3 and makes every future prompt edit fail loudly on a request-hash mismatch instead of silently.
+It processes **all eight documents** even with `--cases` narrowed, because substitutes come off one shared assigner — grading a subset of a different corpus would not be grading this one.
 
 **Two things are still Gabriel's, and neither blocks P6:**
 
 1. **Sign off the 7 answer keys** (`_draft: true` on all of them). Now more urgent than before, and better informed: real agent output has been graded against them and agreed on every case, so the keys have survived their first genuine test. Per the authorship-split rule the corrections were still proposed by the model lineage being evaluated — `dev/run_agent1.py` and the replay tests report agreement with the keys, they do not bless them.
 2. **Sign off `dev/prices.json`** — a read-through, not a decision. Both open questions were answered with evidence on 2026-07-29, and the live runs added a third confirmation: OpenRouter's own `usage.cost` field agreed with the table's computed figure.
 
-**After P6's live run — Phase 7, `ClaudePatternGenerator`** (0.5 session): replace `StubPatternGenerator` with a real call that receives **only the paragraph and the two roles, never the real→substitute mapping**, behind the same `assert_pattern_clean` gate that already guards the stub. Read the first generated patterns by hand as well — the guard is the floor, not the ceiling. P7 also owns the UI-side live path: `review.service_for_mode("live")` still raises, because a live `ReviewService` needs an upload with no answer key behind it, a per-document assigner, and a state written before the clerk looks at it. Its exit is case 7 end to end through the browser (document A misclassified → corrected → pattern injected → document B classified correctly), which is the demo's climax.
+**Phase 7, `ClaudePatternGenerator`** (0.5 session) — but read the case-7a note in "The two open questions" first, because the demo it is built around currently has nothing to learn: replace `StubPatternGenerator` with a real call that receives **only the paragraph and the two roles, never the real→substitute mapping**, behind the same `assert_pattern_clean` gate that already guards the stub. Read the first generated patterns by hand as well — the guard is the floor, not the ceiling. P7 also owns the UI-side live path: `review.service_for_mode("live")` still raises, because a live `ReviewService` needs an upload with no answer key behind it, a per-document assigner, and a state written before the clerk looks at it. Its exit is case 7 end to end through the browser (document A misclassified → corrected → pattern injected → document B classified correctly), which is the demo's climax.
 
 **Then Phase 8** (1 session): full `dev/evaluate.py` — N=3 runs per case with Sonnet, the §T.6 metrics with raw numerators, the `dev/runs.csv` row, the cost table, and the `dev/baseline.json` gate that exits non-zero when the role-dependent leak rate regresses (its semantics are the one `[CONFIRM]` still genuinely open). Plus the rehearsed demo script.
 
@@ -214,4 +244,4 @@ Then commit `dev/recordings/<case>/agent2/` and add `dev/tests/test_replay_agent
 
 **Still true, and worth re-reading before any Part II change:** `apply_escalation_triggers` in `core/pipeline.py` is the single place an escalation category is decided, so nothing new should scatter that logic; `MockAgent2` must keep passing now that `ClaudeAgent2` exists (it is what makes an L2 failure an orchestration bug by construction); and **do not "upgrade" the model pins** — `temperature: 0` is rejected by every newer Claude model, which is the documented reason `claude-haiku-4.5` / `claude-sonnet-4.6` are pinned rather than a debt to pay down.
 
-**And the lesson P5 paid for:** mock mode agreed with the answer keys perfectly for four phases and could not have caught the a1.0 leak, because `MockAgent1` reads its variants *from* the key and is right by construction. Every mock-mode green in this repo is a statement about the pipeline, never about the agent. The first live run found a real leak in its first two minutes.
+**And the lesson P5 paid for, which P6 charged interest on:** mock mode agreed with the answer keys perfectly for four phases and could not have caught the a1.0 leak, because `MockAgent1` reads its variants *from* the key and is right by construction. Every mock-mode green in this repo is a statement about the pipeline, never about the agent. The first live run found a real leak in its first two minutes — and the first live *corpus* run found five more defects, of which **four were in `core/`, `dev/` and the loop rather than in the model**: the replay hash, the canonical promotion, the entity rename, the grader's masking. A test double that shares its shape with the thing it stands in for cannot fail the way the real one does.

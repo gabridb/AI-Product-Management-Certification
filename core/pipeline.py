@@ -37,6 +37,7 @@ from core.replace import (
     build_mapping,
     entity_forms,
     find_entity_positions,
+    fullest_name,
     restore_original,
 )
 from core.rules import dominant_role, should_substitute
@@ -88,9 +89,17 @@ def assemble_entities(payload: dict, document: str | None = None) -> list[Entity
 
     Dedup rule (B.1): a detected name equal — after §T.6 normalization — to an
     existing canonical **or** variant folds into that entity instead of opening a new
-    one. On a fold the longest surface form becomes the canonical and the rest become
-    variants, because B.1 defines canonical as the fullest form and because
+    one. **On a fold** the fullest surface form becomes the canonical and the rest
+    become variants, because B.1 defines canonical as the fullest form and because
     `core/replace.py` needs the long key present to order it ahead of the short one.
+
+    Only on a fold. Agent 1 is told in as many words that a canonical carries no
+    honorific or job title, and on the first full corpus run it obeyed for every
+    entity of every document — then this function overrode four of those choices with
+    a longer variant, because it re-picked the canonical on every entity rather than
+    on merged ones. "Officer MARCUS KOWALSKI" is the longest form Agent 1 reported
+    and the wrong name to search a document for. Where there is a reported canonical
+    and nothing to reconcile it against, it stands.
 
     Entities come back in order of first appearance. That ordering is not cosmetic:
     it is the order substitutes are handed out, so leaving it to whatever order an
@@ -109,7 +118,8 @@ def assemble_entities(payload: dict, document: str | None = None) -> list[Entity
         positions = [int(p) for p in item.get("positions") or []]
 
         target = next((index[normalize(f)] for f in forms if normalize(f) in index), None)
-        if target is None:
+        folded = target is not None
+        if not folded:
             entities.append(Entity(canonical=canonical, variants=[], positions=[]))
             target = len(entities) - 1
 
@@ -119,7 +129,8 @@ def assemble_entities(payload: dict, document: str | None = None) -> list[Entity
             merged.setdefault(normalize(form), form)
         surface_forms = list(merged.values())
 
-        entity.canonical = max(surface_forms, key=len)
+        if folded:
+            entity.canonical = fullest_name(surface_forms)
         entity.variants = [form for form in surface_forms if form != entity.canonical]
         entity.positions = sorted(set(entity.positions) | set(positions))
         for form in surface_forms:

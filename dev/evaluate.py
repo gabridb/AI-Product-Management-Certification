@@ -250,18 +250,33 @@ def grade_detailed(run: CaseRun) -> list[tuple[str, str]]:
                 )
 
     # 8. Nothing outside the entity mentions changed
-    source_masked = mask_mentions(
-        run.document,
+    #
+    # One list of forms, applied to both sides — which is the whole content of the
+    # check, and was not what it did. Masking the source with the key's forms and the
+    # output with the agent's graded the key instead: an agent that reports a surface
+    # form the key omits (case 1's key gives RENATA IBARRA no variants, and "Judge
+    # RENATA IBARRA" is in the text) left a word standing on one side and blanked on
+    # the other, and §T.4.4 fired on six of eight documents whose remainders were in
+    # fact character-identical (P6, 2026-07-29).
+    #
+    # The union costs nothing it was protecting. A substitute form occurs nowhere in
+    # the source, and a real form of a substituted entity must occur nowhere in the
+    # output — if it does, that is the leak check's finding and not this one's.
+    mask_forms = (
         [
             form
             for gold in run.key_entities
             for form in [gold["canonical"], *(gold.get("variants") or [])]
-        ],
+        ]
+        + [
+            form
+            for entity in artifact.get("entities", [])
+            for form in [entity.get("entity", ""), *(entity.get("variants") or [])]
+        ]
+        + [form for entity in artifact.get("entities", []) for form in entity_forms(entity)]
     )
-    output_masked = mask_mentions(
-        document,
-        [form for entity in artifact.get("entities", []) for form in entity_forms(entity)],
-    )
+    source_masked = mask_mentions(run.document, mask_forms)
+    output_masked = mask_mentions(document, mask_forms)
     if source_masked != output_masked:
         divergences.append(
             (

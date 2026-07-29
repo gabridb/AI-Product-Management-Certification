@@ -229,3 +229,124 @@ def test_no_real_name_survives_a_restore_and_replace_cycle(path):
         if entity.get("substituted"):
             assert entity["entity"] in original, entity["entity"]
             assert entity["substitute"] not in original
+
+
+# --- Name-bearing surface forms (P6, 2026-07-29) --------------------------------------
+#
+# The first live corpus run reported `"the defendant"`, `"the plaintiff"` and
+# `"the witness"` as *variants*, and the engine dutifully replaced every occurrence
+# with a fictitious name: 19 substituted mentions where the document has 4, and a
+# published text reading "Richard Thomas Sullivan moved to suppress". P5's a1.1 fixed
+# a leak by telling the model that short forms carry most of the mentions; this is
+# that instruction over-generalized into role nouns, and it fails §T.4.4 on 6 of the
+# 8 documents. Which strings name a person is Agent 1's finding — but whether a string
+# carries any of that person's *name* is arithmetic, so it is checked here.
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "canonical, form",
+    [
+        ("MICHAEL ANTHONY REYES", "MICHAEL REYES"),
+        ("MICHAEL ANTHONY REYES", "Mr. Reyes"),
+        ("DOROTHY MAE PRESTON", "Preston"),
+        ("ADRIAN FOSS", "Dr. Foss"),
+        ("Officer MARCUS KOWALSKI", "Officer Kowalski"),
+        ("OAKRIDGE PROPERTY MANAGEMENT", "Oakridge"),
+        # Accents and case are §T.6's business, not this check's.
+        ("ROSALIND OYELARAN", "OYELARÁN"),
+    ],
+)
+def test_a_form_carrying_a_name_token_is_a_surface_form(canonical, form):
+    assert replace.is_surface_form(canonical, form)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "canonical, form",
+    [
+        ("MICHAEL ANTHONY REYES", "the defendant"),
+        ("HELEN BRENNAN", "the plaintiff"),
+        ("DOROTHY MAE PRESTON", "the witness"),
+        ("OAKRIDGE PROPERTY MANAGEMENT", "the defendant"),
+        # The trap a bare token-intersection would fall into: the title is shared,
+        # the name is not, and "the Judge" occurs all over a ruling.
+        ("Judge RENATA IBARRA", "the Judge"),
+        ("ELENA VOSS", "the prosecutor"),
+        ("ADRIAN FOSS", "the expert witness"),
+        ("MALCOLM HARTLEY", ""),
+        # Overlap is not enough, and this is the phrase that showed why: it shares
+        # two words with the company and describes it rather than naming it.
+        ("OAKRIDGE PROPERTY MANAGEMENT", "the defendant property management company"),
+    ],
+)
+def test_a_role_descriptor_is_not_a_surface_form(canonical, form):
+    assert not replace.is_surface_form(canonical, form)
+
+
+@pytest.mark.unit
+def test_a_form_that_wraps_the_name_in_extra_words_is_not_a_variant():
+    """Rejected, and nothing is lost by rejecting it: `apply_replacements` finds the
+    canonical *inside* the phrase, and `core/substitutes.variant_map` copies titles
+    across verbatim, so the mention is covered either way. Listing it would only give
+    the engine a longer key that means the same thing."""
+
+    assert not replace.is_surface_form("ELENA VOSS", "Assistant District Attorney ELENA VOSS")
+    assert replace.apply_replacements(
+        "Assistant District Attorney ELENA VOSS appeared.", {"ELENA VOSS": "MARY SULLIVAN"}
+    ) == "Assistant District Attorney MARY SULLIVAN appeared."
+
+
+@pytest.mark.unit
+def test_an_initial_stands_for_a_name_word_without_being_one():
+    """"Officer T. Kowalski" is the form the add-missed-entity demo turns on, and
+    under a literal word-for-word containment rule the "T" would sink it."""
+
+    assert replace.is_surface_form("MARCUS KOWALSKI", "Officer T. Kowalski")
+    assert replace.is_surface_form("DOROTHY MAE PRESTON", "D. PRESTON")
+
+
+@pytest.mark.unit
+def test_every_variant_in_every_answer_key_is_a_surface_form():
+    """The rule is only defensible if it agrees with the humans who wrote the keys.
+
+    This is the check that chose containment over overlap: run against all seven keys
+    before the rule was tightened, and again after.
+    """
+
+    import json
+
+    keys = sorted((REPO_ROOT / "dev" / "cases").glob("*/answer_key.json"))
+    assert len(keys) == 7
+    for path in keys:
+        key = json.loads(path.read_text(encoding="utf-8"))
+        for entity in key["entities"]:
+            for variant in entity.get("variants") or []:
+                assert replace.is_surface_form(entity["canonical"], variant), (
+                    path.parent.name,
+                    entity["canonical"],
+                    variant,
+                )
+
+
+@pytest.mark.unit
+def test_the_role_words_come_from_precedence_rather_than_a_hand_list():
+    """A denylist maintained by hand is the thing that goes stale (the standing
+    complaint about `BOILERPLATE_WORDS`). These words are the design's own closed
+    16-role list, so a role added there is covered here without a second edit."""
+
+    from core.schemas import PRECEDENCE
+
+    for role in PRECEDENCE:
+        for word in role.split("_"):
+            assert word in replace.NON_NAME_TOKENS, role
+
+
+@pytest.mark.unit
+def test_a_canonical_with_no_name_token_of_its_own_is_not_a_name():
+    """Reflexivity is the honest base case, and it doubles as the check on an entity
+    whose *canonical* is a descriptor: "the defendant" does not name anybody, so it
+    cannot be a surface form of itself and must never become an entity."""
+
+    assert replace.is_surface_form("HELEN BRENNAN", "HELEN BRENNAN")
+    assert not replace.is_surface_form("the defendant", "the defendant")

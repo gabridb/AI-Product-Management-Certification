@@ -1,0 +1,73 @@
+{
+  "request_hash": "85a5b740a513e023459b11a4d8736e785526e846fdff634b9d9863d3b1d9078f",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "I'll analyze this entity based on the provided information.\n\nFrom the surrounding text, I can establish:\n\n1. **Name and Title**: The document refers to \"Officer MARCUS KOWALSKI\" and \"Officer Kowalski\"\n2. **Gender**: The text uses \"he\" (\"when he observed a vehicle\"), establishing male gender\n3. **Role**: The text states \"Officer Kowalski testified that he activated his emergency lights...\" - this indicates he is a witness who testified in the proceeding\n4. **Structure**: MARCUS (first name) KOWALSKI (surname) = 1 first name, 1 surname\n5. **Title**: \"Officer\" is used as a title/honorific\n\nThe document clearly identifies Marcus Kowalski as a police officer who was on patrol and who testified about the events he observed. His role is that of a witness - specifically, a witness testifying about an investigation/incident he conducted.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01QtWTJ3rYiNEUE42yosuutd",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "witness"
+          ],
+          "entity": "MARCUS KOWALSKI",
+          "gender": "male",
+          "justification": "Officer Kowalski testified about the traffic stop he initiated, establishing him as a witness to the events in question.",
+          "structure": {
+            "first_names": 1,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": "Officer",
+          "variants": [
+            "Officer MARCUS KOWALSKI",
+            "Officer Kowalski"
+          ]
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335219-92pPldjYnlIOHqFz3aq6",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005243,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.002215,
+        "upstream_inference_cost": 0.005243,
+        "upstream_inference_prompt_cost": 0.003028
+      },
+      "inference_geo": null,
+      "input_tokens": 3028,
+      "is_byok": false,
+      "output_tokens": 443,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

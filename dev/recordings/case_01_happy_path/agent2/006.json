@@ -1,0 +1,57 @@
+{
+  "request_hash": "e850da0e7436365e4e96fda7639e877d5ae5d0a07dfeec10ca21ae5b9a370dc7",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "I'll search the document to confirm Elena Voss's role and ensure there are no other mentions that might clarify her position.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01N58fTpqpUth5qDDDBYQU8M",
+        "input": {
+          "name": "ELENA VOSS"
+        },
+        "name": "search_in_document",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335213-jcGdMLsoG5VHY5U6P1hx",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.003539,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.000435,
+        "upstream_inference_cost": 0.003539,
+        "upstream_inference_prompt_cost": 0.003104
+      },
+      "inference_geo": null,
+      "input_tokens": 3104,
+      "is_byok": false,
+      "output_tokens": 87,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

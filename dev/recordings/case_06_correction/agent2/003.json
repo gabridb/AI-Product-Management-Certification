@@ -1,0 +1,74 @@
+{
+  "request_hash": "3ac1308ee4607b7d7ea56c8608f3fb4037a55123a4d60f5fe41b4b8f548faeb8",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "Based on the surrounding text provided, the role is clear from the document structure:\n\nThe case caption reads \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT,\" which is the standard civil litigation format of \"Plaintiff v. Defendant.\" OAKRIDGE PROPERTY MANAGEMENT appears as the defendant in this civil action. The document is a \"TRIAL ORDER\" from a district court, and the defendant is the party being sued by Helen Brennan.\n\nThe entity is a named company (property management company), making it a legal entity. Its role as defendant is established by its position in the case caption.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01UANpdpcUsNmMwoUX3Ls7TJ",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "defendant",
+            "legal_entity"
+          ],
+          "entity": "OAKRIDGE PROPERTY MANAGEMENT",
+          "gender": "not_applicable",
+          "justification": "The case caption \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT\" establishes the entity as the defendant in this civil action, and it is identified as a property management company, making it a legal entity.",
+          "structure": {
+            "first_names": 0,
+            "married_surname": false,
+            "surnames": 0
+          },
+          "title": null,
+          "variants": [
+            "OAKRIDGE PROPERTY MANAGEMENT",
+            "the defendant"
+          ]
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785333643-Mrf7IIukNiM1aBCYH8zD",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.004845,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.00198,
+        "upstream_inference_cost": 0.004845,
+        "upstream_inference_prompt_cost": 0.002865
+      },
+      "inference_geo": null,
+      "input_tokens": 2865,
+      "is_byok": false,
+      "output_tokens": 396,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

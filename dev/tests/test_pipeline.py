@@ -173,6 +173,68 @@ def test_assemble_entities_promotes_the_longer_form_to_canonical():
 
 
 @pytest.mark.unit
+def test_a_title_bearing_variant_never_becomes_the_canonical():
+    """P6's live finding, and the one that made a1.0's failure *look* like it was back.
+
+    Agent 1's prompt is explicit that a canonical carries no honorific or job title,
+    and on the first full corpus run it obeyed for all six entities of case 1. The
+    pipeline then handed four of them back their titles, because "the longest surface
+    form wins" was applied to every entity and not only to a fold — and "Officer
+    MARCUS KOWALSKI" is longer than "MARCUS KOWALSKI" while being less of a name.
+    """
+
+    payload = {
+        "entities": [
+            {
+                "canonical_name": "MARCUS KOWALSKI",
+                "variants": ["Officer MARCUS KOWALSKI", "Officer Kowalski"],
+                "positions": [10],
+            },
+            {
+                "canonical_name": "ELENA VOSS",
+                "variants": ["Assistant District Attorney ELENA VOSS"],
+                "positions": [40],
+            },
+        ]
+    }
+
+    entities = assemble_entities(payload)
+
+    assert [e.canonical for e in entities] == ["MARCUS KOWALSKI", "ELENA VOSS"]
+    # And nothing is lost: the title-bearing forms still have to be replaced.
+    assert "Officer MARCUS KOWALSKI" in entities[0].variants
+    assert "Officer Kowalski" in entities[0].variants
+
+
+@pytest.mark.unit
+def test_a_fold_prefers_the_fuller_name_over_the_merely_longer_string():
+    """The fold rule survives, measured in name words rather than characters.
+
+    Two reported entities that turn out to be one still need a canonical chosen for
+    them — B.1 wants the fullest form, and `core/replace` needs the long key present
+    to order it ahead of the short one. What changes is the yardstick: a title adds
+    characters and no name.
+    """
+
+    payload = {
+        "entities": [
+            {
+                "canonical_name": "Judge RENATA IBARRA",
+                "variants": ["RENATA IBARRA"],
+                "positions": [55],
+            },
+            {"canonical_name": "RENATA IBARRA", "variants": [], "positions": [10]},
+        ]
+    }
+
+    entities = assemble_entities(payload)
+
+    assert len(entities) == 1
+    assert entities[0].canonical == "RENATA IBARRA"
+    assert "Judge RENATA IBARRA" in entities[0].variants
+
+
+@pytest.mark.unit
 def test_assemble_entities_orders_by_first_appearance():
     """The order entities are assembled in is the order substitutes are handed out
     (core/substitutes.py walks the approved list "in order of appearance"), so it

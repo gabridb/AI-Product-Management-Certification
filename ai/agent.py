@@ -43,7 +43,7 @@ from pathlib import Path
 
 from core.learning import FEW_SHOT_SOFT_CAP, few_shot_block, load_patterns
 from core.registry import DocumentRegistry, Trace, normalize
-from core.replace import find_entity_positions
+from core.replace import find_entity_positions, is_surface_form, name_tokens
 from core.rules import PRECEDENCE, dominant_role
 from core.schemas import CONFIDENCES, ESCALATION_CATEGORIES, GENDERS, ClassificationResult, Entity
 
@@ -439,14 +439,25 @@ class ClaudeAgent1(Agent1):
             canonical = str(item.get("canonical_name") or "").strip()
             if not canonical:
                 continue
-            # Keep only forms that literally occur in the document. A hallucinated
-            # name has no positions, so downstream it would become a review card
-            # pinned to nothing and would burn a substitute on a person who was
-            # never in the case.
+            # A canonical that carries none of a name is not an entity. `"the
+            # defendant"` reported as one would take a substitute and rewrite every
+            # sentence that mentions the role.
+            if not name_tokens(canonical):
+                continue
+            # Keep only forms that literally occur in the document **and** carry part
+            # of the name. Occurring is not enough, and that gap was the second live
+            # failure (P6): `"the defendant"` occurs 15 times and is not a name, so
+            # every one of those sentences came back wearing a fictitious person.
+            # A hallucinated name fails the first half — it has no positions, so it
+            # would become a review card pinned to nothing and burn a substitute on
+            # somebody who was never in the case.
             variants = [
                 variant
                 for variant in (str(v).strip() for v in item.get("variants") or [])
-                if variant and variant != canonical and variant in document
+                if variant
+                and variant != canonical
+                and variant in document
+                and is_surface_form(canonical, variant)
             ]
             positions = find_entity_positions(document, [canonical, *variants])
             if not positions:
@@ -944,10 +955,63 @@ def call_with_cost(client, *, agent: str, entity: str | None = None, cost_trace=
     return response
 
 
-def request_hash(kwargs: dict) -> str:
-    """A stable fingerprint of one request, for B.8's hash check."""
+def wire_block(block) -> dict:
+    """One assistant content block in the API's own wire form.
 
-    canonical = json.dumps(kwargs, sort_keys=True, ensure_ascii=False, default=str)
+    The loop echoes the model's turns back in the next request, and *what class those
+    echoes are* used to depend on who answered: `anthropic.types.TextBlock` live,
+    this module's dataclass on replay. The two serialize differently (the SDK's
+    carries `citations`/`caller`), so the same conversation hashed two ways and no
+    multi-turn exchange could be replayed at all — found the first time a whole corpus
+    was recorded (P6, 2026-07-29). Reducing every block to the wire form the API
+    documents removes the dependency instead of teaching the hash about each class.
+
+    Unknown block types are passed through as-is rather than raising: a live run must
+    not die because a model grew a new block kind. It will not round-trip through
+    `message_from_dict` (which rebuilds text and tool_use only), so replay fails on
+    the hash — loudly, at the point where fidelity is actually the claim being made.
+    """
+
+    if isinstance(block, dict):
+        get = block.get
+    else:
+        def get(key, default=None):
+            return getattr(block, key, default)
+
+    block_type = get("type", "text")
+    if block_type == "tool_use":
+        return {
+            "type": "tool_use",
+            "id": get("id", ""),
+            "name": get("name", ""),
+            "input": get("input") or {},
+        }
+    if block_type == "text":
+        return {"type": "text", "text": get("text", "")}
+    return block if isinstance(block, dict) else response_to_dict(block)
+
+
+def assistant_turn(response) -> dict:
+    """The model's turn, ready to be appended to the message history."""
+
+    return {
+        "role": "assistant",
+        "content": [wire_block(block) for block in getattr(response, "content", [])],
+    }
+
+
+def request_hash(kwargs: dict) -> str:
+    """A stable fingerprint of one request, for B.8's hash check.
+
+    Strict about JSON on purpose. A `default=str` fallback here used to stringify the
+    SDK's content-block objects, which made the bug `wire_block` fixes invisible: the
+    hash stayed *computable* while quietly depending on a class name and a repr. A
+    request that cannot be serialized is one whose fingerprint would not mean
+    anything, so it raises where the unhashable value entered rather than surfacing
+    later as an unexplained replay mismatch.
+    """
+
+    canonical = json.dumps(kwargs, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -1127,16 +1191,24 @@ def merged_variants(entity: Entity, emitted) -> list[str]:
 
     So the echo can add and can never subtract. Which is the seam CLAUDE.md draws:
     *which strings name this person* is a finding, already made and already verified
-    against the document by Agent 1; Agent 2's judgment is the role. A form the model
-    invents is harmless — it matches nothing in the text — while a form it forgets is
-    the failure the product exists to prevent.
+    against the document by Agent 1; Agent 2's judgment is the role. A form it forgets
+    is the failure the product exists to prevent.
+
+    What it may add is bounded, though, and P5's reasoning for leaving that open was
+    wrong: "a form the model invents is harmless — it matches nothing in the text"
+    holds for a hallucinated *name* and not at all for `"the defendant"`, which
+    matches fifteen times. `is_surface_form` is the floor under the addition, the same
+    one `ClaudeAgent1` applies to its own output.
     """
 
     merged: dict[str, str] = {}
     for form in [*entity.variants, *(str(v) for v in (emitted or []))]:
         form = form.strip()
-        if form and normalize(form) != normalize(entity.canonical):
-            merged.setdefault(normalize(form), form)
+        if not form or normalize(form) == normalize(entity.canonical):
+            continue
+        if not is_surface_form(entity.canonical, form):
+            continue
+        merged.setdefault(normalize(form), form)
     return list(merged.values())
 
 
@@ -1215,7 +1287,7 @@ def classify(
 
         if not uses:
             # Free text is never parsed (P4.4). Nudge and spend another turn.
-            messages.append({"role": "assistant", "content": response.content})
+            messages.append(assistant_turn(response))
             messages.append(
                 {"role": "user", "content": "Use one of the provided tools; free text is not read."}
             )
@@ -1240,7 +1312,18 @@ def classify(
             if not errors:
                 payload = emit.input
                 return ClassificationResult(
-                    entity=payload["entity"],
+                    # Agent 1's canonical, never the echo. B.3 asks Agent 2 to repeat
+                    # the name it was handed, and through P6's first live run the
+                    # loop believed it: the model cleaned `"defense counsel GORDON
+                    # WHITLOCK"` down to `"GORDON WHITLOCK"` for two entities and
+                    # left `"Judge RENATA IBARRA"` alone for two others, so the
+                    # artifact carried names the document was never searched for.
+                    # Same rule as `merged_variants`, for the same reason — identity
+                    # is Agent 1's finding, verified against the text; the role is
+                    # Agent 2's judgment. A canonical that can drift silently makes
+                    # `positions`, the substitute's shape and the clerk's card three
+                    # views of two different names.
+                    entity=entity.canonical,
                     detected_roles=list(payload["detected_roles"]),
                     gender=payload["gender"],
                     structure=dict(payload["structure"]),
@@ -1265,7 +1348,7 @@ def classify(
                     turn, tool_calls,
                 )
             retried = True
-            messages.append({"role": "assistant", "content": response.content})
+            messages.append(assistant_turn(response))
             messages.append(
                 {
                     "role": "user",
@@ -1293,7 +1376,7 @@ def classify(
             results.append(
                 {"type": "tool_result", "tool_use_id": use.id, "content": content, "is_error": is_error}
             )
-        messages.append({"role": "assistant", "content": response.content})
+        messages.append(assistant_turn(response))
         messages.append({"role": "user", "content": results})
 
     return _escalation_result(
@@ -1343,8 +1426,18 @@ class StubPatternGenerator(PatternGenerator):
 # of learned patterns actually injected, so a row in `dev/runs.csv` says both which
 # prompt ran and how much learning it was carrying — two runs of `p1.0` with 0 and 6
 # patterns are not the same experiment.
-#   p1.0 — first live prompt, 2026-07-29.
-AGENT2_PROMPT_VERSION = "p1.0"
+#   p1.0 — first live prompt, 2026-07-29. Three findings from the first full corpus
+#          run, all of them the prompt being right in general and silent on a case:
+#          an organization that is a party was reported as `defendant` (true in
+#          English, rejected by B.3 for lacking a gender, escalated twice); the one
+#          paragraph an entity is handed can be a caption with no pronoun in it, and
+#          "do not search for a fact the document never states" was read as covering
+#          gender; and `lookup_registry` was sold as "cheaper than reasoning it out"
+#          without saying it cannot hold the entity being asked about, so it was
+#          called reflexively on six of eight documents.
+#   p1.1 — organizations take an organization role; search before escalating on
+#          gender; the registry described by what is actually in it.
+AGENT2_PROMPT_VERSION = "p1.1"
 
 # The dedicated few-shot slot (P4.5). It is a marker rather than an f-string field so
 # that the prompt below stays readable as prose and can be diffed line by line.
@@ -1388,6 +1481,15 @@ defendant who is also a licensed attorney appearing on his own behalf is \
 `["defendant", "lawyer"]`; report only `lawyer` and a party's real name gets published, \
 because the rule that protects him is attached to `defendant`.
 
+**A company is never `defendant` or `plaintiff`.** An organization that is sued is the \
+defendant in plain English, and the answer here is still `legal_entity` — \
+`institution` if it is named but not a party. Every other role on that list describes \
+a natural person and drags a person's fields behind it: a `defendant` must have a \
+gender and at least one first name, and "DELACROIX FARMS LLC" has neither, so the \
+answer is rejected and the company lands on a clerk's desk for no reason. The \
+procedural position of an organization is recorded elsewhere; what you are reporting \
+is what kind of entity it is.
+
 ## The grammar fields
 
 `gender`, `structure` and `title` are not description — they are what a replacement \
@@ -1417,8 +1519,10 @@ whether it falls in the header, the body or the signature block. **Use it when t
 paragraph you were given does not establish the role.** A name that appears in an \
 opening formula and again over a court title at the end of the document belongs to the \
 judge, not to a party or to counsel — and the paragraph alone will not tell you that.
-- `lookup_registry` — whether this name was already resolved earlier in this same \
-document. Cheaper and more consistent than reasoning it out a second time.
+- `lookup_registry` — the entities of this document that have **already been \
+classified**, by you, earlier in this run. The entity you were just handed is not one \
+of them and never will be, so looking it up returns nothing. Use it only to ask how a \
+*different* name was resolved, when your answer depends on theirs.
 - `escalate_to_human` — **a last resort**, for when you cannot produce a classification \
 at all. It is not how you express doubt.
 
@@ -1427,6 +1531,12 @@ resolved by the sentence they appear in, and a search that confirms what you alr
 knew costs a call and tells you nothing. And do not search for a fact the document \
 never states — a person's age, an unstated relationship. No number of searches will \
 find what was never written; that is what low confidence is for.
+
+Gender is not one of those facts. A case caption gives a name and no pronoun, and the \
+paragraph you were handed may be that caption — but the document almost always says \
+"he" or "she" somewhere the person acts or testifies. If you need gender and the \
+paragraph does not have it, **search for the name and read the other paragraphs** \
+before you settle for anything else.
 
 ## Confidence, and being honest about it
 

@@ -227,6 +227,28 @@ def test_a_collateral_edit_to_the_document_is_reported(runs):
     assert any("outside the entity mentions" in d for d in divergences), divergences
 
 
+def test_a_surface_form_the_key_omits_is_not_a_collateral_edit(runs):
+    """The check masks both sides with the *same* forms, or it grades the key.
+
+    An agent may legitimately report a form the key does not list — case 1's key gives
+    RENATA IBARRA no variants, and "Judge RENATA IBARRA" is in the document. Masking
+    the source with the key's forms and the output with the agent's left the word
+    "Judge" standing on one side and blanked on the other, so §T.4.4 fired on six of
+    the eight documents in P6's first live run while the two texts were in fact
+    character-identical outside the mentions. A grader that cannot be satisfied by
+    correct behavior gets switched off.
+    """
+
+    def find_a_longer_form(artifact):
+        entity = find(artifact, "RENATA IBARRA")
+        assert "Judge RENATA IBARRA" in artifact["final_document"]
+        entity["variants"] = [*entity.get("variants", []), "Judge RENATA IBARRA"]
+
+    divergences = grade(tampered(runs["case_01_happy_path"], find_a_longer_form))
+
+    assert not any("outside the entity mentions" in d for d in divergences), divergences
+
+
 def test_a_dropped_mention_is_reported(runs):
     """§T.4.3 — one substitute per entity, at *every* mention. A substitution applied
     to three of four occurrences leaves the fourth as a leak, so the mention count

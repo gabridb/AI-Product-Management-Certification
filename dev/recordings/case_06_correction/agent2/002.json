@@ -1,0 +1,74 @@
+{
+  "request_hash": "0de6ea856544561bad7126b0e27def27bd9e1c7e66ea6ee32b89a2f75e53279b",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "I'll analyze this entity based on the provided information.\n\nFrom the surrounding text, I can see that:\n\n1. **DOROTHY MAE PRESTON** is mentioned in the header zone as having \"testified at trial regarding the condition of the leased premises at the time she vacated\"\n2. The case is HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT - a civil property/lease dispute\n3. She testified about the condition of leased premises when she vacated\n4. She is referred to as \"Ms. Preston\" (female honorific)\n\nThe text clearly establishes that Dorothy Mae Preston is a **witness** - she testified at trial about the condition of the premises. The pronouns and honorific \"Ms.\" indicate she is **female**.\n\nFor the name structure:\n- First names: 2 (DOROTHY, MAE)\n- Surnames: 1 (PRESTON)\n- Married surname: No indication in the document\n- Title: \"Ms.\" is used as an honorific\n\nThis is a straightforward case - the document explicitly states she testified at trial, making her role as a witness clear from the first mention.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01JZd1ADpVpAECiBYFQs6BUv",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "witness"
+          ],
+          "entity": "DOROTHY MAE PRESTON",
+          "gender": "female",
+          "justification": "The document states \"DOROTHY MAE PRESTON testified at trial regarding the condition of the leased premises at the time she vacated,\" establishing her role as a witness who provided testimony at trial.",
+          "structure": {
+            "first_names": 2,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": "Ms.",
+          "variants": [
+            "DOROTHY PRESTON",
+            "Ms. Preston",
+            "Preston"
+          ]
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335302-SEjvD5pDDIz7YEFT2xYR",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005565,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.002535,
+        "upstream_inference_cost": 0.005565,
+        "upstream_inference_prompt_cost": 0.00303
+      },
+      "inference_geo": null,
+      "input_tokens": 3030,
+      "is_byok": false,
+      "output_tokens": 507,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "request_hash": "577523df2ebb16af2038dc22a619e07ddb9b8746a4b423a1c30ee6f7265dd8e6",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "Based on the document structure and content:\n\n1. **Case caption**: \"STATE v. MICHAEL ANTHONY REYES\" — This is a criminal case where the State is the prosecutor and Michael Anthony Reyes is the opposing party.\n\n2. **Document type**: \"MEMORANDUM AND ORDER ON MOTION TO SUPPRESS\" — This is a court order addressing a motion filed by the defendant.\n\n3. **Reference in conclusion**: \"the motion to suppress filed by Mr. Reyes is DENIED\" — This confirms that Mr. Reyes filed the motion, establishing him as the defendant in this criminal case.\n\n4. **Gender**: The use of \"Mr.\" establishes male gender.\n\n5. **Name structure**: MICHAEL ANTHONY REYES = 2 first names (Michael, Anthony) + 1 surname (Reyes).",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01EsUrodzcFRsespGZJWwoFD",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "defendant"
+          ],
+          "entity": "MICHAEL ANTHONY REYES",
+          "gender": "male",
+          "justification": "The case caption \"STATE v. MICHAEL ANTHONY REYES\" and the conclusion stating \"the motion to suppress filed by Mr. Reyes is DENIED\" establish him as the defendant in this criminal prosecution.",
+          "structure": {
+            "first_names": 2,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": "Mr.",
+          "variants": [
+            "MICHAEL REYES",
+            "Mr. Reyes"
+          ]
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335196-jAe6mRMUZqegsBQaVolb",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005743,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.002215,
+        "upstream_inference_cost": 0.005743,
+        "upstream_inference_prompt_cost": 0.003528
+      },
+      "inference_geo": null,
+      "input_tokens": 3528,
+      "is_byok": false,
+      "output_tokens": 443,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

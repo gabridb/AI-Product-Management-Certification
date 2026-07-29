@@ -150,6 +150,41 @@ def test_the_prompt_prefers_low_confidence_over_reaching_for_the_escalation_tool
     assert '"low"' in AGENT2_SYSTEM
 
 
+@pytest.mark.unit
+def test_the_prompt_keeps_organizations_out_of_the_person_roles():
+    """p1.1, and the clearest case of the prompt being right in general and silent on
+    a case. "The party a civil action is brought against" describes DELACROIX FARMS
+    LLC exactly, so the model answered `defendant` — which B.3 rejects for having no
+    gender and no first name, twice, so a company that needed no human judgment at all
+    escalated to a clerk. Two of eight documents, both on the defendant organization.
+    """
+
+    assert "A company is never `defendant` or `plaintiff`" in AGENT2_SYSTEM
+    assert "legal_entity" in AGENT2_SYSTEM and "institution" in AGENT2_SYSTEM
+
+
+@pytest.mark.unit
+def test_the_prompt_sends_the_agent_looking_for_a_pronoun_before_it_gives_up():
+    """Case 4's plaintiff is named in the caption and gendered nine lines later, and
+    the agent only ever sees the caption. Left to the p1.0 wording — "do not search
+    for a fact the document never states" — it read gender as one of those facts and
+    escalated `indeterminate_gender` on a document that says "he" six times."""
+
+    assert "Gender is not one of those facts" in AGENT2_SYSTEM
+    assert "search for the name and read the other paragraphs" in AGENT2_SYSTEM
+
+
+@pytest.mark.unit
+def test_the_prompt_says_what_the_registry_can_actually_hold():
+    """It was described as "cheaper and more consistent than reasoning it out a second
+    time", which invites calling it every time. It holds entities already classified
+    in this document, so a lookup of the entity just handed over always misses — six
+    of the eight documents spent a turn discovering that."""
+
+    assert "already been classified" in AGENT2_SYSTEM
+    assert "never will be" in AGENT2_SYSTEM
+
+
 # --- 6.2 `ClaudeAgent2` --------------------------------------------------------------
 
 
@@ -325,7 +360,7 @@ def test_the_model_cannot_drop_a_surface_form_by_echoing_it_back_short():
         [
             tool_reply(
                 "emit_classification",
-                valid_classification(variants=["Ms. Preston", "the deponent"]),
+                valid_classification(variants=["Ms. Preston", "D. PRESTON"]),
             )
         ]
     )
@@ -334,8 +369,58 @@ def test_the_model_cannot_drop_a_surface_form_by_echoing_it_back_short():
 
     assert "PRESTON" in result.variants, "a form Agent 1 found was dropped by the echo"
     assert "Ms. Preston" in result.variants
-    assert "the deponent" in result.variants
+    assert "D. PRESTON" in result.variants, "the echo may still add a name-bearing form"
     assert entity.canonical not in result.variants
+
+
+@pytest.mark.unit
+def test_the_model_cannot_add_a_role_descriptor_as_a_surface_form():
+    """The other half of the same rule, and the one the first live corpus run needed.
+
+    P5 left the addition side open on the reasoning that "a form the model invents is
+    harmless — it matches nothing in the text". `"the witness"` matches plenty: the
+    engine replaces every occurrence of every form it is handed, so accepting it
+    publishes a document where a fictitious person appears wherever the role was
+    named. Rejected in `core/replace.is_surface_form`, where the arithmetic belongs;
+    asserted here because this is the path the model actually reaches it by.
+    """
+
+    client = ScriptedClient(
+        [
+            tool_reply(
+                "emit_classification",
+                valid_classification(variants=["Ms. Preston", "the witness", "the deponent"]),
+            )
+        ]
+    )
+
+    result = ClaudeAgent2(client).classify(preston(), load_document("case_06_correction"))
+
+    assert "the witness" not in result.variants
+    assert "the deponent" not in result.variants
+    assert "Ms. Preston" in result.variants
+
+
+@pytest.mark.unit
+def test_the_model_cannot_rename_the_entity_agent_1_found():
+    """`merged_variants`'s rule applied to the canonical, which P6's first live run
+    showed was missing.
+
+    Handed `"Officer MARCUS KOWALSKI"`, the model is free to answer with the name
+    tidied, expanded, or with a title bolted on — and whichever it picks becomes the
+    entity's identity in B.7 while `positions`, the substitute's shape and every
+    replaced mention still come from the string Agent 1 verified against the
+    document. Two names, one card.
+    """
+
+    entity = Entity(canonical="Officer MARCUS KOWALSKI", variants=["Officer Kowalski"], positions=[0])
+    client = ScriptedClient(
+        [tool_reply("emit_classification", valid_classification(entity="MARCUS KOWALSKI"))]
+    )
+
+    result = ClaudeAgent2(client).classify(entity, load_document("case_01_happy_path"))
+
+    assert result.entity == "Officer MARCUS KOWALSKI"
 
 
 @pytest.mark.unit

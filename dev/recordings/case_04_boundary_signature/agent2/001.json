@@ -1,0 +1,70 @@
+{
+  "request_hash": "875f3bcc656621ecfa36f5ed54b7b3baccf630ed131dc26554aaf299868b5044",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "Perfect. The search reveals that ELLIS CARTWRIGHT is referred to as \"he\" in the body text: \"He testified that he first became aware...\" and \"he retained a surveyor...\" This establishes the gender as male.\n\nNow I have all the information needed:\n\n- **Role**: Plaintiff (first party in civil case caption \"v.\" format)\n- **Gender**: Male (pronouns \"he\" used in testimony section)\n- **Structure**: 1 first name (ELLIS), 1 surname (CARTWRIGHT)\n- **Title**: None\n- **Confidence**: High (the case caption and pronouns clearly establish both role and gender)",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01NUoaMePb8GB5ExbRy7HG8Y",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "plaintiff"
+          ],
+          "entity": "ELLIS CARTWRIGHT",
+          "gender": "male",
+          "justification": "ELLIS CARTWRIGHT is named first in the civil case caption \"ELLIS CARTWRIGHT v. DELACROIX FARMS LLC,\" establishing him as the plaintiff; the document refers to him with male pronouns (\"he testified,\" \"he first became aware,\" \"he retained a surveyor\").",
+          "structure": {
+            "first_names": 1,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": null,
+          "variants": []
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335259-BT0EuWEmx3kq2WYtFuxY",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005824,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.002025,
+        "upstream_inference_cost": 0.005824,
+        "upstream_inference_prompt_cost": 0.003799
+      },
+      "inference_geo": null,
+      "input_tokens": 3799,
+      "is_byok": false,
+      "output_tokens": 405,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

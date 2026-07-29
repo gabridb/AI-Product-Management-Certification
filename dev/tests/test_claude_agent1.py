@@ -194,6 +194,43 @@ def test_a_hallucinated_variant_is_dropped_but_the_entity_survives():
 
 
 @pytest.mark.unit
+def test_a_role_descriptor_is_not_kept_as_a_variant():
+    """P6's live finding, and the inverse of P5's: `"the defendant"` occurs in the
+    document, so occurring is not the test.
+
+    a1.1 fixed a leak by telling the model that short and title-bearing forms carry
+    most of the mentions. On the first full corpus run it took that one step further
+    and reported the role noun, which the engine then replaced everywhere: 19
+    substituted mentions of a defendant the key names 4 times, and the published text
+    reading "Richard Thomas Sullivan moved to suppress". Dropping a form risks a
+    missed mention, which is why this is *not* prompt-only — but a form carrying none
+    of the person's name could never have been located as that person to begin with,
+    and the clerk's add-missed-entity flow is the designed way back.
+    """
+
+    a, _ = agent(
+        tool_reply(
+            "report_names",
+            names_payload(entity("MICHAEL ANTHONY REYES", "Mr. Reyes", "the defendant")),
+        ),
+    )
+    item = a.report_names(DOCUMENT)["entities"][0]
+
+    assert "the defendant" in DOCUMENT.lower() or "Defendant" in DOCUMENT
+    assert item["variants"] == ["Mr. Reyes"]
+
+
+@pytest.mark.unit
+def test_a_canonical_that_is_only_a_role_descriptor_is_not_an_entity():
+    """It would otherwise take a substitute and rewrite every sentence naming the role."""
+
+    a, _ = agent(tool_reply("report_names", names_payload(entity("Defendant"), entity("Mr. Reyes"))))
+    reported = [item["canonical_name"] for item in a.report_names(DOCUMENT)["entities"]]
+
+    assert reported == ["Mr. Reyes"]
+
+
+@pytest.mark.unit
 def test_blank_and_whitespace_names_are_ignored():
     a, _ = agent(
         tool_reply(

@@ -174,6 +174,44 @@ def text_reply(text: str, *, tokens=(100, 20)):
     )
 
 
+def sdk_reply(blocks, *, tokens=(100, 20)):
+    """One assistant turn built from the **real SDK's** block classes.
+
+    `tool_reply`/`text_reply` return `ai.agent.Message`, whose blocks are this repo's
+    own dataclasses — the same classes `message_from_dict` rebuilds a recording into.
+    That made every record/replay test agree by construction and hid a live-only bug
+    (P6, 2026-07-29): a real `anthropic.types.TextBlock` carries a `citations` field
+    and stringifies differently, so a request that put one in its message history
+    hashed differently live than on replay. Any test that claims to reproduce a live
+    exchange has to use these objects, not the stand-ins.
+
+    `blocks` is a list of `("text", str)` / `("tool_use", name, payload, id)` tuples.
+    """
+
+    from anthropic.types import Message as SDKMessage
+    from anthropic.types import TextBlock as SDKTextBlock
+    from anthropic.types import ToolUseBlock as SDKToolUseBlock
+
+    content = []
+    for block in blocks:
+        if block[0] == "text":
+            content.append(SDKTextBlock(text=block[1], type="text"))
+        else:
+            _, name, payload, block_id = block
+            content.append(
+                SDKToolUseBlock(id=block_id, name=name, input=payload, type="tool_use")
+            )
+    return SDKMessage(
+        id="msg_sdk",
+        content=content,
+        model="claude-haiku-4-5",
+        role="assistant",
+        stop_reason="tool_use" if any(b[0] == "tool_use" for b in blocks) else "end_turn",
+        type="message",
+        usage={"input_tokens": tokens[0], "output_tokens": tokens[1]},
+    )
+
+
 def valid_classification(**overrides) -> dict:
     """A B.3-valid `emit_classification` payload, for tests to break one field at a time."""
 

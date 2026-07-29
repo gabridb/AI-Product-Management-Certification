@@ -1,0 +1,70 @@
+{
+  "request_hash": "4e5e5be31a90e5ca79156af2676cde628c419afc095132580e50e096134a676a",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "Based on the search results, Malcolm Hartley appears in two locations:\n\n1. In the header/body: \"MALCOLM HARTLEY was present in the courtroom throughout and addressed the parties regarding the boundary dispute at issue.\"\n2. In the signature block: \"MALCOLM HARTLEY, Judge, Superior Court\"\n\nThe signature block clearly identifies Malcolm Hartley as the judge who presided over this case and signed the order. The reference to him being \"present in the courtroom throughout and addressed the parties\" is consistent with judicial conduct during a trial.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01GZ4ciH4K7yx5dwErgcoicH",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "judge"
+          ],
+          "entity": "MALCOLM HARTLEY",
+          "gender": "male",
+          "justification": "The signature block identifies \"MALCOLM HARTLEY, Judge, Superior Court,\" and the body text describes him presiding over the trial and addressing the parties, confirming his judicial role.",
+          "structure": {
+            "first_names": 1,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": "Judge",
+          "variants": []
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335271-jOl9CBvT0Mx1p8hh4Ogh",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005171,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.001775,
+        "upstream_inference_cost": 0.005171,
+        "upstream_inference_prompt_cost": 0.003396
+      },
+      "inference_geo": null,
+      "input_tokens": 3396,
+      "is_byok": false,
+      "output_tokens": 355,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

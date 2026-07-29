@@ -1,0 +1,68 @@
+{
+  "request_hash": "5349cee42591a21a5cf0fdf53e91f3014523921fe360a5c7c3d5a733a10d972f",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "The search shows only one occurrence in the header. Let me search for \"Michael Reyes\" and \"Mr. Reyes\" to find the other mentions mentioned in the summary.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_018Z7xhLj8T6TYmWQk3S3LuR",
+        "input": {
+          "name": "Michael Reyes"
+        },
+        "name": "search_in_document",
+        "type": "tool_use"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01Pv94vdWbenPP8iRi4qu5P7",
+        "input": {
+          "name": "Mr. Reyes"
+        },
+        "name": "search_in_document",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335193-xpGcjrr3afVAkHZHz0tp",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.003842,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.000695,
+        "upstream_inference_cost": 0.003842,
+        "upstream_inference_prompt_cost": 0.003147
+      },
+      "inference_geo": null,
+      "input_tokens": 3147,
+      "is_byok": false,
+      "output_tokens": 139,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

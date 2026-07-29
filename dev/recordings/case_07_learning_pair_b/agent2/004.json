@@ -1,0 +1,57 @@
+{
+  "request_hash": "193177a9f77eb852c1a044e683b563c4a72edfd021fdda207ed915447ee23802",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "I need to determine the role of DEVON MALACHI STRAND in this document. The surrounding text indicates this person was present during oral argument on a motion for summary judgment, but doesn't explicitly state their role. Let me search the document to find all occurrences and clarify their position.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01Jx3o1YvNPh5Zab6iWje8Zm",
+        "input": {
+          "name": "DEVON MALACHI STRAND"
+        },
+        "name": "search_in_document",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785333703-meFfhKUxoMxjclydacxI",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.003402,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.000615,
+        "upstream_inference_cost": 0.003402,
+        "upstream_inference_prompt_cost": 0.002787
+      },
+      "inference_geo": null,
+      "input_tokens": 2787,
+      "is_byok": false,
+      "output_tokens": 123,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

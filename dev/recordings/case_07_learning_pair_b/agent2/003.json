@@ -1,0 +1,70 @@
+{
+  "request_hash": "a2dd2793e90cd074071bb2d8939b303fd2881dd4d83a0b86b3d9444acc63c141",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "Based on the search results, DEVON MALACHI STRAND appears in two locations:\n\n1. In the header/body: \"DEVON MALACHI STRAND was present throughout the argument regarding the timeliness of the plaintiff's notice of claim under the policy.\"\n\n2. In the signature block: \"DEVON MALACHI STRAND, Presiding, Department 6\"\n\nThe signature block clearly identifies DEVON MALACHI STRAND as the judge presiding over this case in Department 6. The reference to being \"present throughout the argument\" in the body is consistent with the judge's role in hearing the motion for summary judgment.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01A7HPKfrqf1rhkGuePVXVvz",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "judge"
+          ],
+          "entity": "DEVON MALACHI STRAND",
+          "gender": "male",
+          "justification": "The signature block identifies DEVON MALACHI STRAND as \"Presiding, Department 6,\" establishing the judicial role, and the body text confirms presence \"throughout the argument\" consistent with judicial oversight of the motion hearing.",
+          "structure": {
+            "first_names": 2,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": "Presiding",
+          "variants": []
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785335345-D52o0BFks0XB71kSeDWN",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005436,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.00192,
+        "upstream_inference_cost": 0.005436,
+        "upstream_inference_prompt_cost": 0.003516
+      },
+      "inference_geo": null,
+      "input_tokens": 3516,
+      "is_byok": false,
+      "output_tokens": 384,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}
