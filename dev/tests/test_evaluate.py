@@ -253,9 +253,22 @@ def test_an_artifact_that_violates_b7_is_reported(runs):
 # --- CLI --------------------------------------------------------------------------
 
 
-def test_cli_rejects_a_mode_that_has_no_agents_yet():
-    with pytest.raises(NotImplementedError):
-        main(["--cases", "all", "--mode", "live"])
+def test_cli_refuses_a_live_run_it_has_no_key_for():
+    """Since P6 every mode is a real code path, so this no longer asserts "not built
+    yet" — it asserts the one thing a live run can be missing. Exit 2 with the named
+    error, not a traceback and not a silent fall back to the mocks: a green evaluation
+    against roles no model decided is the failure this refusal exists to prevent.
+
+    (The autouse `_isolate_env_file` fixture is what makes this test honest. Before P6
+    it blocked only the `.env` file, and this test — then expecting a refusal — picked
+    up a stray shell variable and sent a real request from the suite.)"""
+
+    assert main(["--cases", "all", "--mode", "live"]) == 2
+
+
+def test_cli_rejects_a_mode_that_is_not_a_mode():
+    with pytest.raises(SystemExit):
+        main(["--cases", "all", "--mode", "turbo"])
 
 
 def test_cli_accepts_a_case_subset(capsys):

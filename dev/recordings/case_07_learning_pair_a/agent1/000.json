@@ -1,0 +1,73 @@
+{
+  "request_hash": "7cee2e4fb0e0e60ddab28ec5f039c7daa4d1a98a0c5b4b14ab2ff2af2425f469",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_01YK3SwNmgpg9FvG55qpQwPr",
+        "input": {
+          "entities": [
+            {
+              "canonical_name": "PELLETIER BAKERY LLC",
+              "variants": [
+                "Pelletier Bakery LLC",
+                "the plaintiff"
+              ]
+            },
+            {
+              "canonical_name": "NORTHGATE HOLDINGS LLC",
+              "variants": [
+                "Northgate Holdings LLC",
+                "the defendant"
+              ]
+            },
+            {
+              "canonical_name": "ROSALIND OYELARAN",
+              "variants": [
+                "ROSALIND OYELARAN"
+              ]
+            }
+          ]
+        },
+        "name": "report_names",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785326957-T6I8W4bMAaOrbpQIumrW",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.003389,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.00076,
+        "upstream_inference_cost": 0.003389,
+        "upstream_inference_prompt_cost": 0.002629
+      },
+      "inference_geo": null,
+      "input_tokens": 2629,
+      "is_byok": false,
+      "output_tokens": 152,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

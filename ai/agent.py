@@ -35,11 +35,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.learning import FEW_SHOT_SOFT_CAP, few_shot_block, load_patterns
 from core.registry import DocumentRegistry, Trace, normalize
 from core.replace import find_entity_positions
 from core.rules import PRECEDENCE, dominant_role
@@ -50,11 +52,19 @@ PRICES_PATH = REPO_ROOT / "dev" / "prices.json"
 RECORDINGS_DIR = REPO_ROOT / "dev" / "recordings"
 
 # --- Pinned constants (plan §2) ------------------------------------------------------
-MODEL_ITERATE = "claude-haiku-4-5"
-MODEL_EVAL = "claude-sonnet-4-6"
+# Provider: OpenRouter's Anthropic-compatible endpoint (its "Anthropic Skin"), chosen
+# 2026-07-29. It speaks the Messages API wire format, so everything Phase 4 built —
+# the loop, the tools, the recorder, replay — is unchanged; only the base URL, the
+# auth header and the model IDs differ from calling Anthropic directly.
+OPENROUTER_BASE_URL = "https://openrouter.ai/api"
+# OpenRouter namespaces model IDs and spells the version with a dot: a first-party
+# `claude-haiku-4-5` does not resolve there. Verified against its public catalogue.
+MODEL_ITERATE = "anthropic/claude-haiku-4.5"
+MODEL_EVAL = "anthropic/claude-sonnet-4.6"
 # §2 pins temperature 0 on every agent call, for case 2's reproducibility. Both pinned
-# models accept it; several newer Claude models reject the parameter outright, so if
-# the model pins ever move this is the line that has to move with them.
+# models accept it — and that is now the *reason* they are pinned: `temperature` was
+# removed from Opus 4.7/4.8/5 and Fable 5 (they answer 400), and Sonnet 5 rejects a
+# non-default value. "Upgrading" either pin would break case 2 by construction.
 TEMPERATURE = 0
 MAX_TURNS = 5
 MAX_TOKENS = 2048
@@ -63,7 +73,10 @@ CONTEXT_CHARS = 600
 # signature block. [DEFAULT] per §2 — the signal case 4 needs, and nothing more.
 HEADER_THRESHOLD = 0.10
 SIGNATURES_THRESHOLD = 0.85
-FEW_SHOT_SOFT_CAP = 15
+# FEW_SHOT_SOFT_CAP is imported from `core/learning.py`, not restated here: that module
+# owns the cap because it owns the block that gets trimmed, and a second copy of a
+# number that *is* policy is the thing that drifts (the reason `core/rules.py` imports
+# PRECEDENCE rather than repeating it).
 
 # Escalation reasons for the categories a key can declare directly. `low_confidence`
 # is absent on purpose — the pipeline writes that one, because the pipeline is what
@@ -227,32 +240,302 @@ class MockAgent2(Agent2):
         )
 
 
-def agents_for_mode(
-    mode: str, *, answer_key: dict | None = None, document_tag: str | None = None, run_id: str | None = None
-) -> tuple[Agent1, Agent2]:
-    """The startup switch (plan P3). The same shape later selects the pattern generator.
+# --- 5. ClaudeAgent1: the first real model call --------------------------------------
 
-    `replay` and `live` raise rather than silently falling back to the mocks: a run
-    that thinks it called a model and did not would put a green evaluation against
-    output no model produced.
+
+class MissingCredentials(RuntimeError):
+    """No provider key in the environment. Raised at construction, not on the wire."""
+
+
+ENV_FILE = REPO_ROOT / ".env"
+
+
+def load_env_file(path: Path | None = None) -> dict[str, str]:
+    """Load `KEY=VALUE` lines from `.env` into the environment. Returns what it set.
+
+    `path` defaults to `ENV_FILE` **at call time**, not at definition time. Written
+    as `path: Path = ENV_FILE` it would capture the module global once, at import,
+    and every later reassignment — including the autouse fixture that keeps the test
+    suite away from Gabriel's real `.env` — would silently do nothing.
+
+    Hand-written rather than `python-dotenv`, following the precedent in
+    `core/schemas.py`: the plan's stack pins (§1) list `flask`, `anthropic` and
+    `pytest`, and this is twenty lines. Tolerates what people actually paste — a
+    copied `export` prefix, surrounding quotes, spaces around `=`, `=` inside the
+    value — and skips anything it cannot parse rather than raising, because the file
+    is a convenience and `MissingCredentials` is a better failure than a parse error.
+
+    **A real environment variable always wins.** Running one command with
+    `OPENROUTER_API_KEY=... python ...` is a deliberate act; a `.env` that silently
+    overrode it would be a debugging trap.
+    """
+
+    loaded: dict[str, str] = {}
+    try:
+        text = Path(ENV_FILE if path is None else path).read_text(encoding="utf-8")
+    except (FileNotFoundError, NotADirectoryError, OSError):
+        return loaded
+
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, _, value = line.partition("=")
+        name = name.strip().removeprefix("export ").strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if not name or name in os.environ:
+            continue
+        os.environ[name] = value
+        loaded[name] = value
+    return loaded
+
+
+class NoNamesReported(RuntimeError):
+    """The model answered without calling `report_names`.
+
+    Unreachable with `tool_choice` forcing the tool — which is precisely why it
+    raises instead of returning an empty payload. "No names found" and "the agent
+    did not answer" are the same JSON, and the first of them publishes a document
+    unredacted.
+    """
+
+
+def build_client(api_key: str | None = None, base_url: str = OPENROUTER_BASE_URL):
+    """The Anthropic SDK pointed at OpenRouter's Anthropic-compatible endpoint.
+
+    `auth_token` and nothing else, deliberately. The SDK sends `Authorization:
+    Bearer` for `auth_token` and `X-Api-Key` for `api_key`; sending both gets the
+    request rejected, and passing `api_key=""` — the shape OpenRouter's own Claude
+    Code instructions use for the *environment variable* — is what actually produces
+    both headers here. Leaving `api_key` alone means a stray `ANTHROPIC_API_KEY` from
+    some other project sitting in the environment is harmless (pinned by a test).
+    """
+
+    import anthropic
+
+    load_env_file()
+    key = api_key or os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise MissingCredentials(
+            f"OPENROUTER_API_KEY is not set, and no key was found in {ENV_FILE}. "
+            f"Put `OPENROUTER_API_KEY=sk-or-v1-...` in that file (it is gitignored; "
+            f"copy .env.example) or export it in the shell. Live mode cannot be faked: "
+            f"agents_for_mode('live') refuses to fall back to the mocks."
+        )
+    return anthropic.Anthropic(base_url=base_url, auth_token=key)
+
+
+# Bumped on every edit, so `dev/runs.csv` stays interpretable (B.12).
+#   a1.0 — first live run, 2026-07-29. Leaked: it folded titles into the canonical
+#          name ("Officer MARCUS KOWALSKI") and then reported no variants, so the 8
+#          "Officer Kowalski" mentions in case 1 were invisible to the replacement
+#          engine — 8 of 9 mentions of a must-anonymize witness would have survived
+#          into the published document.
+#   a1.1 — titles are excluded from the canonical name and every distinct surface
+#          form must be listed, with the short repeated form called out by name.
+AGENT1_PROMPT_VERSION = "a1.1"
+
+AGENT1_SYSTEM = """You find names in court documents. You do not decide what happens to them.
+
+Report every named natural person and every named organization that appears in the \
+document — parties, counsel, judges, witnesses, experts, court staff, companies, \
+institutions.
+
+Each entity gets ONE entry, with two parts:
+
+- `canonical_name`: the person's own name, as the document spells it, WITHOUT any \
+honorific or job title. Write "RENATA IBARRA", not "Judge RENATA IBARRA". Write \
+"MARCUS KOWALSKI", not "Officer MARCUS KOWALSKI". Write "ELENA VOSS", not "Assistant \
+District Attorney ELENA VOSS". Titles are recorded separately later; a canonical name \
+carrying one cannot be matched against the same person's shorter mentions. For an \
+organization, the canonical name includes its corporate suffix ("DELACROIX FARMS LLC").
+
+- `variants`: EVERY other distinct way that same entity is written anywhere in the \
+document, copied exactly. This includes the title-bearing forms you just excluded \
+("Judge RENATA IBARRA", "Officer Kowalski", "Dr. Foss", "Mr. Reyes"), shortened forms \
+("MICHAEL REYES" for "MICHAEL ANTHONY REYES"), and bare surnames.
+
+Getting `variants` complete is the most important thing you do. A document usually \
+names someone in full once and then refers to them briefly dozens of times — those \
+brief forms are the bulk of the mentions, and any form you leave out is a mention that \
+stays in the published document. Before you finish an entry, re-scan the document for \
+that person and check that every way they are written appears either as the canonical \
+name or in the variants list.
+
+Rules:
+- Copy every name character for character as the document writes it, including \
+capitalisation and punctuation. What you report is searched for verbatim; a \
+paraphrased, re-capitalised or normalised name cannot be found.
+- List each distinct surface form once. Do not repeat the canonical name in variants, \
+and do not list a form that does not appear in the document.
+- Do not invent a fuller name than the document gives. If someone is only ever \
+"KATIA", the canonical name is "KATIA".
+- Do not report unnamed people ("the defendant", "the arresting officer"), the court \
+itself, or place names.
+- Report the entity even if you are unsure what role the person plays. Deciding roles \
+is somebody else's job; missing a name, or missing one of its forms, is the failure \
+that matters here."""
+
+
+class ClaudeAgent1(Agent1):
+    """Plain text in, a B.2 `report_names` payload out. One call, forced tool (P5).
+
+    Forcing the tool is what removes free-text JSON parsing from the system. There is
+    no retry: the plan is explicit that Agent 1's misses are accepted rather than
+    mitigated, because the clerk's "add missed entity" flow already covers them — and
+    a retry loop here would spend tokens re-asking a question the human can answer in
+    one click.
+    """
+
+    def __init__(
+        self,
+        client,
+        *,
+        model: str = MODEL_ITERATE,
+        cost_trace=None,
+        prices: dict | None = None,
+        trace: Trace | None = None,
+        system: str = AGENT1_SYSTEM,
+    ):
+        self._client = client
+        self._model = model
+        self._cost_trace = cost_trace
+        self._prices = prices
+        self._trace = trace
+        self._system = system
+
+    def report_names(self, document: str) -> dict:
+        response = call_with_cost(
+            self._client,
+            agent="agent1",
+            entity=None,
+            cost_trace=self._cost_trace,
+            prices=self._prices,
+            model=self._model,
+            max_tokens=MAX_TOKENS,
+            temperature=TEMPERATURE,
+            system=self._system,
+            tools=[REPORT_NAMES],
+            tool_choice={"type": "tool", "name": "report_names"},
+            # The whole document, unlike Agent 2's bounded window: a name in a
+            # paragraph that was never sent could not be found by any prompt.
+            messages=[{"role": "user", "content": document}],
+        )
+
+        reported = next(
+            (use for use in _tool_uses(response) if use.name == "report_names"), None
+        )
+        if reported is None:
+            raise NoNamesReported(
+                f"{self._model} answered without calling report_names, though the tool "
+                f"was forced. Refusing to report 'no names found' for a document that "
+                f"was never actually read."
+            )
+
+        entities = []
+        for item in (reported.input or {}).get("entities") or []:
+            canonical = str(item.get("canonical_name") or "").strip()
+            if not canonical:
+                continue
+            # Keep only forms that literally occur in the document. A hallucinated
+            # name has no positions, so downstream it would become a review card
+            # pinned to nothing and would burn a substitute on a person who was
+            # never in the case.
+            variants = [
+                variant
+                for variant in (str(v).strip() for v in item.get("variants") or [])
+                if variant and variant != canonical and variant in document
+            ]
+            positions = find_entity_positions(document, [canonical, *variants])
+            if not positions:
+                continue
+            entities.append(
+                {"canonical_name": canonical, "variants": variants, "positions": positions}
+            )
+
+        if self._trace is not None:
+            self._trace.append(
+                "agent1_report_names",
+                model=self._model,
+                reported=len(((reported.input or {}).get("entities")) or []),
+                kept=len(entities),
+                document_chars=len(document),
+            )
+        return {"entities": entities}
+
+
+def agents_for_mode(
+    mode: str,
+    *,
+    answer_key: dict | None = None,
+    document_tag: str | None = None,
+    run_id: str | None = None,
+    client=None,
+    case_id: str | None = None,
+    recordings_dir: Path | None = None,
+    patterns: list[dict] | None = None,
+    model: str = MODEL_ITERATE,
+    cost_trace=None,
+    trace: Trace | None = None,
+    prices: dict | None = None,
+    record: bool = True,
+) -> tuple[Agent1, Agent2]:
+    """The startup switch (plan P3, completed in P6). Never falls back to the mocks.
+
+    Three real modes now:
+
+    * `mock` — the agents derived from the answer key. Untouched by P6, deliberately:
+      `MockAgent2` still passing is what makes an L2 failure an orchestration bug by
+      construction.
+    * `replay` — the *same* `ClaudeAgent1`/`ClaudeAgent2` with a `ReplayClient` behind
+      them. There is no `ReplayAgent` class and there should not be: replay is only
+      worth anything if it exercises the code that ships.
+    * `live` — the real client, wrapped in a `Recorder` whenever the caller says which
+      case the recording belongs to. A live run that forgot to record spent real tokens
+      for nothing, so recording is the default and `record=False` is the deliberate act.
+
+    Learned patterns are loaded here rather than inside `ClaudeAgent2`, because this
+    *is* Agent 2's startup — the moment the plan (P4.5/P6.1) says the few-shot slot is
+    filled. Pass `patterns` explicitly to pin it; `[]` means run without learning.
     """
 
     if mode == "mock":
         if answer_key is None:
             raise ValueError("mock mode needs the answer key it derives from")
         return MockAgent1(answer_key, document_tag), MockAgent2(answer_key, document_tag)
+
+    if mode not in ("replay", "live"):
+        raise ValueError(f"unknown mode {mode!r}: expected one of 'mock', 'replay', 'live'")
+
+    directory = Path(recordings_dir) if recordings_dir is not None else RECORDINGS_DIR
+    if patterns is None:
+        patterns = load_patterns()
+
     if mode == "replay":
-        raise NotImplementedError(
-            "the replay transport exists (ReplayClient, P4.3) but the agents that drive "
-            "it do not: ReplayAgent1/ReplayAgent2 are ClaudeAgent1/ClaudeAgent2 pointed "
-            "at a ReplayClient, and those land in P5/P6. There is also nothing recorded "
-            "until the first real runs."
-        )
-    if mode == "live":
-        raise NotImplementedError(
-            "ClaudeAgent1 lands in P5 and ClaudeAgent2 in P6 — Part II, behind the Part I gate"
-        )
-    raise ValueError(f"unknown mode {mode!r}: expected one of 'mock', 'replay', 'live'")
+        if case_id is None:
+            raise ValueError(
+                "replay mode needs a case_id: the recordings live under "
+                "dev/recordings/<case_id>/<agent>/, and a ReplayClient with no directory "
+                "behind it would fail at the first call as if the recording were "
+                "exhausted rather than never found"
+            )
+        client1 = ReplayClient(directory / case_id, agent="agent1")
+        client2 = ReplayClient(directory / case_id, agent="agent2")
+    else:
+        base = client if client is not None else build_client()
+        if record and case_id is not None:
+            client1 = Recorder(base, directory / case_id, agent="agent1")
+            client2 = Recorder(base, directory / case_id, agent="agent2")
+        else:
+            client1 = client2 = base
+
+    common = {"model": model, "cost_trace": cost_trace, "prices": prices, "trace": trace}
+    return (
+        ClaudeAgent1(client1, **common),
+        ClaudeAgent2(client2, patterns=patterns, **common),
+    )
 
 
 # --- 4.1 Bounded context -------------------------------------------------------------
@@ -419,7 +702,9 @@ REPORT_NAMES = {
     "name": "report_names",
     "description": (
         "Report every named natural person and named organization in the document, "
-        "grouping the surface forms that refer to the same entity."
+        "grouping the surface forms that refer to the same entity. Copy each name "
+        "exactly as it is written in the document, including capitalisation and any "
+        "title, so it can be located in the text."
     ),
     "input_schema": {
         "type": "object",
@@ -429,11 +714,26 @@ REPORT_NAMES = {
                 "items": {
                     "type": "object",
                     "properties": {
-                        "canonical_name": {"type": "string"},
-                        "variants": {"type": "array", "items": {"type": "string"}},
-                        "positions": {"type": "array", "items": {"type": "integer"}},
+                        "canonical_name": {
+                            "type": "string",
+                            "description": "The fullest form of the name used in the document.",
+                        },
+                        "variants": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": (
+                                "Every other surface form of the same entity: short forms, "
+                                "title+surname, initials. Exclude the canonical name itself."
+                            ),
+                        },
                     },
-                    "required": ["canonical_name", "variants", "positions"],
+                    # No `positions`. B.2's payload carries them, but they are filled in
+                    # by `core/replace.find_entity_positions` against the document that
+                    # was actually sent — locating a substring is arithmetic, not an
+                    # interpretation of natural language, which is the seam CLAUDE.md
+                    # draws. Asking the model for offsets would spend tokens on numbers
+                    # we would have to re-derive before trusting them anyway.
+                    "required": ["canonical_name", "variants"],
                     "additionalProperties": False,
                 },
             }
@@ -816,6 +1116,30 @@ def initial_context(entity: Entity, document: str) -> dict:
     }
 
 
+def merged_variants(entity: Entity, emitted) -> list[str]:
+    """Agent 1's surface forms, plus anything Agent 2 added. Never fewer.
+
+    B.3 asks Agent 2 to echo the variants it was handed, and through P5 the loop simply
+    believed the echo. That is the a1.0 leak with the agents swapped: a model that drops
+    "PAUL GUALTIERI" while repeating the list leaves that form out of `build_mapping`,
+    and every mention written that way survives into the published document — the
+    entity looks fully handled, and the card even shows a substitute.
+
+    So the echo can add and can never subtract. Which is the seam CLAUDE.md draws:
+    *which strings name this person* is a finding, already made and already verified
+    against the document by Agent 1; Agent 2's judgment is the role. A form the model
+    invents is harmless — it matches nothing in the text — while a form it forgets is
+    the failure the product exists to prevent.
+    """
+
+    merged: dict[str, str] = {}
+    for form in [*entity.variants, *(str(v) for v in (emitted or []))]:
+        form = form.strip()
+        if form and normalize(form) != normalize(entity.canonical):
+            merged.setdefault(normalize(form), form)
+    return list(merged.values())
+
+
 def _tool_uses(response) -> list:
     return [block for block in getattr(response, "content", []) if getattr(block, "type", "") == "tool_use"]
 
@@ -921,7 +1245,7 @@ def classify(
                     gender=payload["gender"],
                     structure=dict(payload["structure"]),
                     title=payload.get("title"),
-                    variants=list(payload.get("variants") or entity.variants),
+                    variants=merged_variants(entity, payload.get("variants")),
                     justification=payload["justification"],
                     confidence=payload["confidence"],
                     tool_calls=tool_calls,
@@ -1004,6 +1328,199 @@ class StubPatternGenerator(PatternGenerator):
             f"An entity in this structural position was first read as {wrong_role} but is "
             f"{correct_role}. Re-read the surrounding sentence for the role-revealing verb "
             f"before deciding."
+        )
+
+
+# --- Phase 6 — Agent 2: the prompt, and the loop with a real model behind it ----------
+#
+# `ClaudeAgent2` is P4.4's `classify` plus a client plus the prompt below — nothing
+# more, and the plan says so in as many words. Which means the genuinely new artifact
+# of this phase is the prose: everything mechanical about role classification was
+# built, tested and green before a single token was spent on it.
+
+
+# Bumped on every edit (B.12). `agent2_prompt_version` appends `+fsN` from the number
+# of learned patterns actually injected, so a row in `dev/runs.csv` says both which
+# prompt ran and how much learning it was carrying — two runs of `p1.0` with 0 and 6
+# patterns are not the same experiment.
+#   p1.0 — first live prompt, 2026-07-29.
+AGENT2_PROMPT_VERSION = "p1.0"
+
+# The dedicated few-shot slot (P4.5). It is a marker rather than an f-string field so
+# that the prompt below stays readable as prose and can be diffed line by line.
+FEW_SHOT_SLOT = "{learned_patterns}"
+
+AGENT2_SYSTEM = """You decide what role one named person or organization plays in a \
+court document. You decide nothing else: what happens to the name afterwards — whether \
+it is replaced, and with what — is settled by code from the role you report.
+
+You are given ONE entity, the paragraph around its first mention, how many times it is \
+mentioned, and where in the document that first mention falls. You are not given the \
+whole document. When the paragraph does not settle the question, use the tools.
+
+## The roles
+
+Report `detected_roles` from this closed list, and only from it:
+
+- `minor` — a person under the age of majority.
+- `victim` — the person harmed by the conduct the case is about.
+- `accused` — a person under criminal investigation who has not been formally charged.
+- `defendant` — the party a criminal or civil action is brought against.
+- `plaintiff` — the party who brought a civil action.
+- `witness` — anyone who testifies or gave a statement, including a police officer \
+testifying about an investigation they conducted.
+- `family_member` — a relative of a party, appearing in the document as that relative.
+- `guardian` — appointed to care for a minor or an incapacitated adult.
+- `conservator` — appointed to manage another person's property or finances.
+- `expert_witness` — a witness giving a specialist opinion: a physician, a surveyor, a \
+forensic analyst, an appraiser.
+- `lawyer` — counsel appearing for a party.
+- `prosecutor` — counsel appearing for the state.
+- `clerk` — court staff: a court clerk, a reporter, a bailiff.
+- `judge` — the judicial officer who presides over, or signs, the proceeding.
+- `legal_entity` — a named company, partnership or association that is a party.
+- `institution` — a named organization that is not a party: an agency, a hospital, a \
+bank, a department.
+
+**Report every role that applies, not the most important one.** Ranking them is not \
+your job — code does that, from a fixed order it holds and you do not. A criminal \
+defendant who is also a licensed attorney appearing on his own behalf is \
+`["defendant", "lawyer"]`; report only `lawyer` and a party's real name gets published, \
+because the rule that protects him is attached to `defendant`.
+
+## The grammar fields
+
+`gender`, `structure` and `title` are not description — they are what a replacement \
+name is built from, and it must match the real name's shape or the substitution cannot \
+be undone later. So describe the name exactly as this document writes it:
+
+- `gender` — `female` or `male` for a person, read from the document's own words: \
+pronouns, an honorific, a stated relationship. `not_applicable` for an organization. \
+If nothing in the text resolves it, do not guess — see confidence, below.
+- `structure` — `first_names` and `surnames` are counts of the parts of the name as \
+written. "MICHAEL ANTHONY REYES" is 2 and 1. "KATIA", with no family name anywhere in \
+the document, is 1 and 0. `married_surname` is true only where the document marks one. \
+An organization is `{"first_names": 0, "surnames": 0, "married_surname": false}`.
+- `title` — the honorific or job title the document attaches to the name ("Judge", \
+"Officer", "Dr.", "Ms."), copied as written, or `null` if it never uses one. The title \
+is NOT part of the name.
+
+`variants` are the other surface forms you were handed. Pass them back unchanged.
+
+`justification` is one sentence naming the words in the document that decided it. It is \
+shown to the clerk reviewing your answer, so cite the text, do not restate the role.
+
+## The tools
+
+- `search_in_document` — every occurrence of a name, each with its paragraph and \
+whether it falls in the header, the body or the signature block. **Use it when the \
+paragraph you were given does not establish the role.** A name that appears in an \
+opening formula and again over a court title at the end of the document belongs to the \
+judge, not to a party or to counsel — and the paragraph alone will not tell you that.
+- `lookup_registry` — whether this name was already resolved earlier in this same \
+document. Cheaper and more consistent than reasoning it out a second time.
+- `escalate_to_human` — **a last resort**, for when you cannot produce a classification \
+at all. It is not how you express doubt.
+
+Do not search when the paragraph already answers the question: most entities are \
+resolved by the sentence they appear in, and a search that confirms what you already \
+knew costs a call and tells you nothing. And do not search for a fact the document \
+never states — a person's age, an unstated relationship. No number of searches will \
+find what was never written; that is what low confidence is for.
+
+## Confidence, and being honest about it
+
+`confidence` is `"high"` or `"low"`. There is no score and no threshold.
+
+Answer `"low"` when you have a reading but the document does not settle it — when the \
+text is consistent with a different role, or when the role turns on a fact the document \
+never gives. A low-confidence answer is not a failed one: it routes the entity to a \
+human clerk who decides, which is exactly what should happen. Guessing `"high"` on an \
+unresolvable case is the failure, because nobody is asked to check it.
+
+Prefer emitting a low-confidence classification over calling `escalate_to_human`. Both \
+reach the same clerk; the classification also tells them what you were thinking.
+
+## Finishing
+
+End by calling `emit_classification`. That call is your answer — free text is not read.
+
+""" + FEW_SHOT_SLOT
+
+
+def build_agent2_system(patterns: list[dict] | None = None) -> str:
+    """The system prompt with the P4.5 few-shot slot filled (P6.1).
+
+    The block goes in the *system* prompt and never in the user turn: the user turn is
+    the bounded context, and §T.8 measures its length to prove the agent is working
+    from a window rather than from the whole document. A pattern smuggled in there
+    would inflate the very number that makes `search_in_document` meaningful.
+    """
+
+    block = few_shot_block(patterns) if patterns else ""
+    return AGENT2_SYSTEM.replace(FEW_SHOT_SLOT, block).rstrip() + "\n"
+
+
+def agent2_prompt_version(patterns: list[dict] | None = None) -> str:
+    """B.12's `prompt_version`: the prompt *and* how many few-shots rode with it."""
+
+    return f"{AGENT2_PROMPT_VERSION}+fs{len(patterns or [])}"
+
+
+class ClaudeAgent2(Agent2):
+    """P4.4's loop, a real client, and the prompt above. That is the whole phase.
+
+    Everything that could be wrong here other than the model's judgment was already
+    green before this class existed: the loop, the four tools, B.3 validation, the
+    retry, the escalation mapping, cost accounting, recording and replay. So a
+    divergence between a mock run and a live run isolates to the classification itself
+    — which is the reason the build order put the machinery first.
+    """
+
+    def __init__(
+        self,
+        client,
+        *,
+        model: str = MODEL_ITERATE,
+        patterns: list[dict] | None = None,
+        system: str | None = None,
+        cost_trace=None,
+        prices: dict | None = None,
+        trace: Trace | None = None,
+        max_turns: int = MAX_TURNS,
+    ):
+        self._client = client
+        self._model = model
+        self._patterns = list(patterns or [])
+        self._system = system if system is not None else build_agent2_system(self._patterns)
+        self._cost_trace = cost_trace
+        self._prices = prices
+        self._trace = trace
+        self._max_turns = max_turns
+
+    @property
+    def prompt_version(self) -> str:
+        """What B.7 stamps on the artifact. Derived from the agent rather than passed
+        in beside it, so the recorded version and the prompt that ran cannot disagree."""
+
+        return agent2_prompt_version(self._patterns)
+
+    def classify(
+        self, entity: Entity, document: str, registry: DocumentRegistry | None = None
+    ) -> ClassificationResult:
+        # The module-level `classify` (P4.4), not this method: a method body resolves
+        # bare names against globals, never against the class it is defined in.
+        return classify(
+            entity,
+            document,
+            client=self._client,
+            registry=registry,
+            system=self._system,
+            model=self._model,
+            max_turns=self._max_turns,
+            trace=self._trace,
+            cost_trace=self._cost_trace,
+            prices=self._prices,
         )
 
 

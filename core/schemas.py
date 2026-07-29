@@ -105,6 +105,18 @@ class ReviewService(ABC):
     @abstractmethod
     def undo(self, case_id: str, canonical: str) -> dict: ...
 
+    def undoable(self, case_id: str) -> list[str]:
+        """Canonical names with a correction still on the undo stack. Read-only.
+
+        Concrete rather than abstract, and defaulting to "nothing": a service that
+        keeps no history has nothing to pop, and an empty list is the honest answer
+        for it. The UI needs to ask, because `undo` on an empty stack reverts nothing
+        yet still stamps `clerk_action: "undone"` — a card that offered the button
+        unconditionally would report an action that did not happen.
+        """
+
+        return []
+
     @abstractmethod
     def add_entity(self, case_id: str, text: str, positions: list[int]) -> dict: ...
 

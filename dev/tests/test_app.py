@@ -147,6 +147,144 @@ def test_undo_htmx_action_reverts_role(client):
     assert "witness" in body
 
 
+# --- Undo is reachable from every card that can carry history -------------------------
+#
+# The bug this block closes (Gabriel, manual testing 2026-07-27): the undo form was
+# rendered only by `entity_card.html`, the *Anonymized* bucket's card. The moment a
+# correction moved an entity out of that bucket — un-tagging a substituted party to
+# kept-visible, resolving an escalation into a role the engine re-escalates — the UI
+# offered no way back, and the clerk had to re-tag by hand to approximate a revert.
+# The service, the route and the sidecar history all worked and were tested; only the
+# templates were missing.
+#
+# The button is conditional, not unconditional. `undo` with an empty stack reverts
+# nothing but still stamps `clerk_action: "undone"` — a card offering it would report
+# an action that did not happen.
+
+
+def _card_html(body: str, state: dict, canonical: str) -> str:
+    """The rendered sidebar card for one entity, sliced out of the review pane.
+
+    Cards are anchored by `id="card-{index}"`, where index is the entity's position
+    in `entities[]` — which is what `present()` puts in `_index`.
+    """
+
+    index = next(i for i, e in enumerate(state["entities"]) if e["entity"] == canonical)
+    start = body.index(f'id="card-{index}"')
+    rest = body[start:]
+    following = rest.find('id="card-', 1)
+    return rest if following == -1 else rest[:following]
+
+
+def _offers_undo(card: str) -> bool:
+    return "/undo" in card
+
+
+@pytest.mark.ui
+def test_no_card_offers_undo_before_anything_is_corrected(client, service):
+    """Nothing to pop, so nothing to click — including on the anonymized card,
+    which offered the button unconditionally before this change."""
+
+    body = client.get("/review/case_06_correction").get_data(as_text=True)
+    state = service.load("case_06_correction")
+    for entity in state["entities"]:
+        assert not _offers_undo(_card_html(body, state, entity["entity"]))
+
+
+@pytest.mark.ui
+def test_the_anonymized_card_offers_undo_after_a_correction(client, service):
+    """Correcting to another must-anonymize role leaves the entity in the
+    Anonymized bucket — the one card type that already had the button."""
+
+    body = client.post(
+        "/review/case_01_happy_path/correct_role",
+        data={"canonical": "MICHAEL ANTHONY REYES", "role": "witness"},
+    ).get_data(as_text=True)
+    state = service.load("case_01_happy_path")
+    assert _offers_undo(_card_html(body, state, "MICHAEL ANTHONY REYES"))
+
+
+@pytest.mark.ui
+def test_the_kept_visible_card_offers_undo_after_a_correction(client, service):
+    """The reported bug, exactly: correcting case 6's witness to a below-boundary
+    role moves her out of Anonymized, and until now that was a one-way door."""
+
+    body = client.post(
+        "/review/case_06_correction/correct_role",
+        data={"canonical": "DOROTHY MAE PRESTON", "role": "lawyer"},
+    ).get_data(as_text=True)
+    state = service.load("case_06_correction")
+    entity = next(e for e in state["entities"] if e["entity"] == "DOROTHY MAE PRESTON")
+    assert entity["substituted"] is False, "precondition: she is kept visible now"
+    assert _offers_undo(_card_html(body, state, "DOROTHY MAE PRESTON"))
+
+
+@pytest.mark.ui
+def test_the_escalation_card_offers_undo_when_the_engine_re_escalates(client, service):
+    """The escalated bucket's reachable history case.
+
+    `PARTY FOUR` reports `{0 first names, 0 surnames}`, so resolving its
+    `exhausted_list` escalation gives the assigner nothing to mirror and the engine
+    escalates it again as `low_confidence`. The entity is back on an escalation card
+    *with* a frame on the undo stack — the clerk's correction achieved nothing and
+    without this button there is no way back to the original escalation.
+    """
+
+    body = client.post(
+        "/review/state_escalation_triad/correct_role",
+        data={"canonical": "PARTY FOUR", "role": "witness"},
+    ).get_data(as_text=True)
+    state = service.load("state_escalation_triad")
+    entity = next(e for e in state["entities"] if e["entity"] == "PARTY FOUR")
+    assert entity["escalated"] is True, "precondition: the engine re-escalated it"
+    assert _offers_undo(_card_html(body, state, "PARTY FOUR"))
+
+
+@pytest.mark.ui
+def test_an_untouched_escalation_card_offers_no_undo(client, service):
+    """The other two entities in the triad have no history; only the corrected one does."""
+
+    client.post(
+        "/review/state_escalation_triad/correct_role",
+        data={"canonical": "PARTY FOUR", "role": "witness"},
+    )
+    body = client.get("/review/state_escalation_triad").get_data(as_text=True)
+    state = service.load("state_escalation_triad")
+    assert not _offers_undo(_card_html(body, state, "TAYLOR"))
+    assert not _offers_undo(_card_html(body, state, "JORDAN"))
+
+
+@pytest.mark.ui
+def test_the_kept_visible_undo_button_actually_reverts(client, service):
+    """Follow the rendered form rather than trusting the route in isolation — the
+    2026-07-27 `publish.html` bug was a link and a route drifting apart."""
+
+    body = client.post(
+        "/review/case_06_correction/correct_role",
+        data={"canonical": "DOROTHY MAE PRESTON", "role": "lawyer"},
+    ).get_data(as_text=True)
+    state = service.load("case_06_correction")
+    card = _card_html(body, state, "DOROTHY MAE PRESTON")
+
+    posted = re.search(r'hx-post="([^"]*/undo)"', card)
+    assert posted, "the kept-visible card renders no undo form"
+    canonical = re.search(r'name="canonical" value="([^"]*)"', card).group(1)
+
+    response = client.post(posted.group(1), data={"canonical": canonical})
+    assert response.status_code == 200
+    reverted = next(
+        e for e in service.load("case_06_correction")["entities"]
+        if e["entity"] == "DOROTHY MAE PRESTON"
+    )
+    assert reverted["detected_roles"] == ["witness"]
+    assert reverted["substituted"] is True
+    # And the button is gone again: the stack it popped is empty.
+    assert not _offers_undo(
+        _card_html(response.get_data(as_text=True), service.load("case_06_correction"),
+                   "DOROTHY MAE PRESTON")
+    )
+
+
 @pytest.mark.ui
 def test_add_entity_htmx_action_creates_pending_card(client, service):
     # Offset derived from the fixture, not hardcoded — see the note on

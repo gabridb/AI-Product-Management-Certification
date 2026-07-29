@@ -323,23 +323,28 @@ def build_runs(
     cases_dir: Path = CASES_DIR,
     case_filter: list[str] | None = None,
     run_id: str | None = None,
+    cost_trace=None,
 ) -> list[CaseRun]:
     """Runs the pipeline over the selected cases and returns their graded inputs.
 
     Every case is *processed* even when only some are graded: the substitutes come off
     one assigner shared across the corpus, so running a subset alone would hand it a
-    different set of names than the full run produces (see `review.run_mock_corpus`).
+    different set of names than the full run produces (see `review.run_corpus`).
+
+    All three modes go through the same `run_corpus`, which is the point — grading is
+    mode-agnostic because it reads artifacts, and the artifacts are produced by one
+    orchestrator whichever agents are behind it. **`live` spends real tokens on every
+    case**, including the ones `--cases` did not select, for the assigner reason above.
     """
 
-    if mode != "mock":
-        raise NotImplementedError(
-            f"{mode!r} mode needs agents that do not exist yet — replay in P4.3, live in "
-            f"P5/P6. Basic-mode evaluation itself is mode-agnostic: it grades artifacts."
-        )
+    if mode not in ("mock", "replay", "live"):
+        raise ValueError(f"unknown mode {mode!r}")
 
-    from review import run_mock_corpus
+    from review import run_corpus
 
-    artifacts = run_mock_corpus(cases_dir, run_id=run_id or new_run_id(mode))
+    artifacts = run_corpus(
+        cases_dir, mode=mode, run_id=run_id or new_run_id(mode), cost_trace=cost_trace
+    )
     runs = []
     for case_id, document, answer_key, tag in load_corpus(cases_dir):
         if case_filter is not None and case_id not in case_filter:
@@ -447,9 +452,29 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             parser.error(f"unknown case id(s): {', '.join(unknown)}. Known: {sorted(known)}")
 
-    runs = build_runs(mode=args.mode, case_filter=selected)
+    from ai.agent import MissingCredentials
+    from core.registry import CostTrace
+
+    cost = CostTrace()
+    try:
+        runs = build_runs(mode=args.mode, case_filter=selected, cost_trace=cost)
+    except MissingCredentials as exc:
+        # A named failure rather than a traceback: the only thing missing is a key, and
+        # the message says where to put it.
+        print(exc)
+        return 2
+
     report = evaluate(mode=args.mode, out_dir=None if args.no_write else Path(args.out), runs=runs)
     print_report(report, runs)
+    if cost.as_list():
+        # Only a run that actually called a model has anything to report; a mock run
+        # printing "$0.00000" would read as a measurement rather than as an absence.
+        by_agent = cost.tokens_by_agent()
+        print(
+            f"cost ${cost.total_cost_usd():.5f} | {cost.total_tokens()} tokens "
+            f"({', '.join(f'{agent} {n}' for agent, n in sorted(by_agent.items()))}) "
+            f"| {len(cost.as_list())} call(s)"
+        )
     return 0 if all(report["cases"].values()) else 1
 
 

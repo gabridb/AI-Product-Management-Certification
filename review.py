@@ -137,23 +137,68 @@ def load_corpus(cases_dir: Path = CASES_DIR) -> list[tuple[str, str, dict, str |
     return corpus
 
 
-def run_mock_corpus(cases_dir: Path = CASES_DIR, **meta) -> dict[str, dict]:
-    """Every case document through the real pipeline on mock agents (plan P3).
+def run_corpus(
+    cases_dir: Path = CASES_DIR,
+    mode: str = "mock",
+    *,
+    client=None,
+    patterns: list[dict] | None = None,
+    cost_trace=None,
+    recordings_dir: Path | None = None,
+    record: bool = True,
+    **meta,
+) -> dict[str, dict]:
+    """Every case document through the real pipeline, on whichever agents `mode` selects.
 
     One shared `SubstituteAssigner` across the pass, so no two cases in the demo queue
     wear the same fictitious name — see `core.pipeline.process_corpus`. This is the
-    function `dev/generate_fixtures.py` and the mock-mode review service both call,
-    which is what makes the P3 exit criterion ("live state pixel-equivalent to the
-    derived fixture") true by construction rather than by coincidence.
+    function `dev/generate_fixtures.py`, the mock-mode review service and
+    `dev/evaluate.py` all call, which is what makes the P3 exit criterion ("live state
+    pixel-equivalent to the derived fixture") true by construction rather than by
+    coincidence — and what makes a live run differ from a mock one in *what the agents
+    decide* and in nothing else.
+
+    In `live` mode one client is built and shared, then wrapped per case in its own
+    `Recorder`: the recordings are filed under the case they belong to (that is what
+    tier L3 replays), and building a client per document would re-read `.env` eight
+    times for nothing.
     """
 
-    from ai.agent import agents_for_mode
+    from ai.agent import MODEL_ITERATE, agents_for_mode, agent2_prompt_version, build_client
+
+    if mode == "live" and client is None:
+        client = build_client()
+    if mode in ("live", "replay"):
+        from core.learning import load_patterns
+
+        patterns = load_patterns() if patterns is None else patterns
+        meta.setdefault("model", MODEL_ITERATE)
+        meta.setdefault("prompt_version", agent2_prompt_version(patterns))
 
     items = []
     for case_id, document, key, tag in load_corpus(cases_dir):
-        agent1, agent2 = agents_for_mode("mock", answer_key=key, document_tag=tag)
+        if mode == "mock":
+            agent1, agent2 = agents_for_mode("mock", answer_key=key, document_tag=tag)
+        else:
+            agent1, agent2 = agents_for_mode(
+                mode,
+                client=client,
+                case_id=case_id,
+                patterns=patterns,
+                cost_trace=cost_trace,
+                recordings_dir=recordings_dir,
+                record=record,
+            )
         items.append((case_id, document, agent1, agent2))
-    return process_corpus(items, mode="mock", **meta)
+    return process_corpus(items, mode=mode, **meta)
+
+
+def run_mock_corpus(cases_dir: Path = CASES_DIR, **meta) -> dict[str, dict]:
+    """`run_corpus` in mock mode. Kept as its own name because it is what the fixture
+    generator and the mock review service mean, and neither should read as if it might
+    reach a model."""
+
+    return run_corpus(cases_dir, mode="mock", **meta)
 
 
 class FixtureReviewService(ReviewService):
@@ -311,6 +356,20 @@ class RealReviewService(FixtureReviewService):
             }
         )
         self._write_undo(case_id, stack)
+
+    def undoable(self, case_id: str) -> list[str]:
+        """B.13's read side of the history: which entities have something to revert.
+
+        A list of names, not of frames — the sidebar asks a yes/no question per card,
+        and a name corrected twice is still one button. Order follows the stack, so
+        it is deterministic for a template to iterate.
+        """
+
+        names: list[str] = []
+        for frame in self._read_undo(case_id):
+            if frame["canonical"] not in names:
+                names.append(frame["canonical"])
+        return names
 
     def _pop_undo(self, case_id: str, canonical: str) -> dict | None:
         stack = self._read_undo(case_id)
@@ -502,8 +561,17 @@ def service_for_mode(mode: str, **kwargs) -> ReviewService:
     if mode in SERVICES:
         return SERVICES[mode](**kwargs)
     if mode in ("replay", "live"):
+        # The agents exist since P6 — what is missing is the *service*, and the gap is
+        # not the pipeline call (`run_corpus` already takes a mode) but everything the
+        # UI needs around a live run: an upload with no answer key behind it, a
+        # per-document assigner instead of the corpus one, and a review state that is
+        # written before the clerk has looked at it rather than recomputed on load.
+        # That lands with P7, whose exit criterion is the learning cycle *through the
+        # UI*. Until then `dev/evaluate.py --mode live` is how a real run is driven.
         raise NotImplementedError(
-            f"{mode!r} mode needs agents that do not exist yet — replay in P4.3, live in P5/P6"
+            f"{mode!r} mode has real agents (P6) but no ReviewService behind them yet: "
+            f"the UI-side live path lands in P7. Use `python dev/evaluate.py --mode "
+            f"{mode}` to drive a real run today."
         )
     raise ValueError(f"unknown mode {mode!r}: expected one of {sorted(SERVICES)}")
 
@@ -523,9 +591,18 @@ def _entity_bucket(entity: dict) -> str:
     return "kept"
 
 
-def present(state: dict) -> dict:
-    """Derives the case-bar + sidebar view from a raw B.7 state. Does not mutate state."""
+def present(state: dict, undoable: object = ()) -> dict:
+    """Derives the case-bar + sidebar view from a raw B.7 state. Does not mutate state.
 
+    `undoable` is the service's `undoable(case_id)` — the canonical names with a
+    correction still on the undo stack. It is a parameter rather than something read
+    from `state` because the history is a sidecar the service owns, and `present` is a
+    pure transform over the artifact. Defaulting to empty means a caller that cannot
+    answer (the queue page, which has no undo controls) draws no button, instead of
+    drawing one that would pop nothing.
+    """
+
+    undoable_names = set(undoable or ())
     document = state.get("final_document") or ""
     lines = document.split("\n")
     court = lines[0].strip() if len(lines) > 0 and lines[0].strip() else "—"
@@ -540,6 +617,7 @@ def present(state: dict) -> dict:
     for index, entity in enumerate(state.get("entities", [])):
         view = dict(entity)
         view["_index"] = index
+        view["undoable"] = entity.get("entity") in undoable_names
         bucket = _entity_bucket(entity)
         if bucket == "escalated":
             category = (entity.get("escalation") or {}).get("category")

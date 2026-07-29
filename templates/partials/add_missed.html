@@ -5,6 +5,7 @@
   </div>
   <div class="actions">
     {% with button_label = "Classify" %}{% include "partials/actions.html" %}{% endwith %}
+    {% include "partials/undo.html" %}
     <a href="#entity-{{ entity._index }}-0" class="btn btn-tertiary">Jump to →</a>
   </div>
 </div>

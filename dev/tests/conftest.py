@@ -73,9 +73,43 @@ def _isolate_learning_json(tmp_path, monkeypatch):
     review found.
     """
 
+    import core.learning
     import review
 
     monkeypatch.setattr(review, "LEARNING_PATH", tmp_path / "learning.json")
+    # Both halves, since P6: `review.LEARNING_PATH` is where a correction is *written*,
+    # `core.learning.PATTERNS_PATH` is where Agent 2 *reads* its few-shots at startup.
+    # Redirecting only the writer would leave `agents_for_mode` injecting the shipped
+    # file's patterns into every prompt under test — the read side of the same leak.
+    monkeypatch.setattr(core.learning, "PATTERNS_PATH", tmp_path / "learning.json")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_env_file(tmp_path, monkeypatch):
+    """Point `.env` loading at a path that does not exist, for **every** test.
+
+    Autouse for the same reason `_isolate_learning_json` is: the moment a real `.env`
+    exists in the repo root, any test that builds a client starts reading Gabriel's
+    actual key — `test_build_client_refuses_without_a_key` would fail on his machine
+    and pass in CI, the worst possible failure mode. Third time this repo has met this
+    bug class (`dev/review_state/` 2026-07-27, `learning.json` 2026-07-28), so the
+    guard goes here rather than in each test's setup.
+
+    Verified load-bearing: with a real `.env` on disk and this fixture disabled, two
+    tests fail. It only works because `load_env_file` resolves its default at call
+    time — written with `path: Path = ENV_FILE`, this `setattr` would be inert.
+    """
+
+    import ai.agent
+
+    monkeypatch.setattr(ai.agent, "ENV_FILE", tmp_path / "does-not-exist" / ".env")
+    # And the environment variable itself, since P6. Blocking only the *file* left the
+    # other half open, and it bit the moment `--mode live` became a real code path: a
+    # `test_evaluate.py` test that expected a refusal instead built a client from a
+    # stray shell variable and **sent a real HTTP request from the test suite**. A test
+    # that wants a key sets one (`monkeypatch.setenv`) after this fixture has run; a
+    # test that does not must not be able to reach the network by accident.
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
 
 
 class ScriptedClient:

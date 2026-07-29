@@ -37,8 +37,15 @@ def create_app(service: review.ReviewService | None = None, mode: str | None = N
     def get_service() -> review.ReviewService:
         return flask_app.config["REVIEW_SERVICE"]
 
-    def render_main(state: dict):
-        return render_template("partials/review_main.html", view=review.present(state), roles=PRECEDENCE)
+    def render_main(case_id: str, state: dict):
+        # `undoable` is read after the mutation, so the card that just gained history
+        # gets its Undo button in the same swap, and the one whose history was just
+        # popped loses it.
+        return render_template(
+            "partials/review_main.html",
+            view=review.present(state, undoable=get_service().undoable(case_id)),
+            roles=PRECEDENCE,
+        )
 
     @flask_app.route("/")
     def queue():
@@ -83,7 +90,11 @@ def create_app(service: review.ReviewService | None = None, mode: str | None = N
             state = svc.load(case_id)
         except FileNotFoundError:
             return render_template("error.html", case_id=case_id), 404
-        return render_template("review.html", view=review.present(state), roles=PRECEDENCE)
+        return render_template(
+            "review.html",
+            view=review.present(state, undoable=svc.undoable(case_id)),
+            roles=PRECEDENCE,
+        )
 
     @flask_app.route("/review/<case_id>/correct_role", methods=["POST"])
     def correct_role(case_id):
@@ -96,7 +107,7 @@ def create_app(service: review.ReviewService | None = None, mode: str | None = N
             abort(404)
         except ValueError:
             abort(400)
-        return render_main(state)
+        return render_main(case_id, state)
 
     @flask_app.route("/review/<case_id>/undo", methods=["POST"])
     def undo(case_id):
@@ -107,7 +118,7 @@ def create_app(service: review.ReviewService | None = None, mode: str | None = N
             abort(404)
         except review.EntityNotFound:
             abort(404)
-        return render_main(state)
+        return render_main(case_id, state)
 
     @flask_app.route("/review/<case_id>/add_entity", methods=["POST"])
     def add_entity(case_id):
@@ -127,7 +138,7 @@ def create_app(service: review.ReviewService | None = None, mode: str | None = N
         if start < 0 or document[start : start + len(text)] != text:
             abort(400)
         state = svc.add_entity(case_id, text, [start])
-        return render_main(state)
+        return render_main(case_id, state)
 
     @flask_app.route("/review/<case_id>/approve", methods=["POST"])
     def approve(case_id):
@@ -137,7 +148,7 @@ def create_app(service: review.ReviewService | None = None, mode: str | None = N
             state = svc.approve(case_id, clerk)
         except FileNotFoundError:
             abort(404)
-        return render_main(state)
+        return render_main(case_id, state)
 
     @flask_app.route("/review/<case_id>/audit")
     def audit(case_id):

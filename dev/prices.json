@@ -1,14 +1,16 @@
 {
   "_draft": true,
   "_signed_off": false,
-  "_note": "B.11 marks this [CONFIRM — do not invent numbers]. These are not invented: they are Anthropic's published list prices for the two models the plan pins in §2 (MODEL_ITERATE = claude-haiku-4-5, MODEL_EVAL = claude-sonnet-4-6), transcribed as of the `as_of` date below. Drafted by Claude under the same unsigned-draft convention as names.json and the answer keys — Gabriel confirms the numbers and the model choice, then flips the flags. Nothing in Part I spends a token, so a wrong number here costs nothing until P5; from P5 it is what dev/runs.csv's cost column is built on. Add a row before pointing a run at any other model: core/pipeline and ai/agent refuse to price a model that is not listed rather than defaulting it to zero.",
-  "as_of": "2026-06-24",
+  "_note": "B.11 marks this [CONFIRM — do not invent numbers]. These are not invented. The provider is OpenRouter's Anthropic-compatible endpoint (Gabriel, 2026-07-29), so the keys are OpenRouter's model IDs — namespaced and dotted (`anthropic/claude-haiku-4.5`), not the first-party `claude-haiku-4-5`, which does not resolve there. The rates were read from OpenRouter's own public catalogue (GET https://openrouter.ai/api/v1/models) on the `as_of` date, and are identical to Anthropic's published list prices for the same two models — OpenRouter takes its margin on credit purchase, not as a per-token markup. Gabriel confirms and flips the flags. Nothing spends a token until P5's first live run; from there this is what dev/runs.csv's cost column is built on. Add a row before pointing a run at any other model: core/pipeline and ai/agent refuse to price a model that is not listed rather than defaulting it to zero.",
+  "_provider": "openrouter",
+  "_pins_note": "The two pins are §2's MODEL_ITERATE and MODEL_EVAL. Keep them. §2 sends `temperature: 0` on every call for case 2's byte-identical reproducibility, and these are among the last models that still accept the parameter: Opus 4.7/4.8/5 and Fable 5 removed it (they answer 400), and Sonnet 5 rejects a non-default value. Moving either pin to a newer model would break case 2 by construction — so the pins being 'a generation behind' is the requirement, not a debt. This closes the second half of the 2026-07-28 open question.",
+  "as_of": "2026-07-29",
   "models": {
-    "claude-haiku-4-5": {
+    "anthropic/claude-haiku-4.5": {
       "input_per_mtok": 1.0,
       "output_per_mtok": 5.0
     },
-    "claude-sonnet-4-6": {
+    "anthropic/claude-sonnet-4.6": {
       "input_per_mtok": 3.0,
       "output_per_mtok": 15.0
     }

@@ -1,0 +1,92 @@
+{
+  "request_hash": "c627a5ad45849cfbb8c24e2ae7e688f6c93c45aa0d3d4e1a241d55a371c25599",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_018Mn6KoSkhsfAbFvFFqFeBx",
+        "input": {
+          "entities": [
+            {
+              "canonical_name": "MICHAEL ANTHONY REYES",
+              "variants": [
+                "MICHAEL REYES",
+                "the defendant",
+                "Mr. Reyes"
+              ]
+            },
+            {
+              "canonical_name": "RENATA IBARRA",
+              "variants": [
+                "Judge RENATA IBARRA"
+              ]
+            },
+            {
+              "canonical_name": "GORDON WHITLOCK",
+              "variants": [
+                "defense counsel GORDON WHITLOCK"
+              ]
+            },
+            {
+              "canonical_name": "ELENA VOSS",
+              "variants": [
+                "Assistant District Attorney ELENA VOSS"
+              ]
+            },
+            {
+              "canonical_name": "MARCUS KOWALSKI",
+              "variants": [
+                "Officer MARCUS KOWALSKI",
+                "Officer Kowalski"
+              ]
+            },
+            {
+              "canonical_name": "ADRIAN FOSS",
+              "variants": [
+                "Dr. Foss"
+              ]
+            }
+          ]
+        },
+        "name": "report_names",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785326943-zftj5txazqCnU8guR7IZ",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.00417,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.00129,
+        "upstream_inference_cost": 0.00417,
+        "upstream_inference_prompt_cost": 0.00288
+      },
+      "inference_geo": null,
+      "input_tokens": 2880,
+      "is_byok": false,
+      "output_tokens": 258,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}

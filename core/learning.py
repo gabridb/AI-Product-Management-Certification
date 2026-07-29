@@ -80,8 +80,18 @@ def assert_pattern_clean(pattern_text: str, registry: DocumentRegistry) -> None:
             )
 
 
-def load_patterns(path: Path = PATTERNS_PATH) -> list[dict]:
-    path = Path(path)
+def load_patterns(path: Path | None = None) -> list[dict]:
+    """The stored patterns, oldest first. `None` means the shipped `learning.json`.
+
+    Resolved at call time, not bound as a default argument: written
+    `path: Path = PATTERNS_PATH` the module constant would be captured at import and a
+    test redirecting it would be silently inert — a trap this repo has already walked
+    into once (`load_env_file`, 2026-07-29). It matters more here than it looks: from
+    P6 the shipped file is read at Agent 2 startup, so an unisolated test would inject
+    the real learned patterns into the prompt under test.
+    """
+
+    path = Path(path) if path is not None else PATTERNS_PATH
     if not path.exists():
         return []
     return json.loads(path.read_text(encoding="utf-8"))
@@ -101,7 +111,7 @@ def register_correction(
     paragraph: str,
     generator,
     registry: DocumentRegistry,
-    path: Path = PATTERNS_PATH,
+    path: Path | None = None,
 ) -> dict:
     """Turns one clerk correction into a stored pattern (B.9). Returns what was written.
 
@@ -112,6 +122,7 @@ def register_correction(
     if wrong_role == correct_role:
         raise ValueError("nothing was corrected: wrong_role and correct_role are the same")
 
+    path = Path(path) if path is not None else PATTERNS_PATH
     pattern_text = generator.generate(paragraph, wrong_role, correct_role)
     assert_pattern_clean(pattern_text, registry)
 

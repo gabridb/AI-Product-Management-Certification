@@ -3,7 +3,10 @@
 All L1 (`unit`), no key. `MockAgent1`/`MockAgent2` are derived from the answer keys
 ("the mock *is* the spec, so it can't drift" — plan P3), so everything here is about
 *derivation*: what the key says must be what the mock reports. Nothing in this file
-touches a model, a prompt or a token; the two Claude implementations arrive in P5/P6.
+touches a model, a prompt or a token. Both Claude implementations exist now (P5/P6) and
+are tested in `test_claude_agent1.py` / `test_claude_agent2.py`; the mocks stay, because
+`MockAgent2` still passing is what makes an L2 failure an orchestration bug rather than
+a model one.
 
 Written before ai/agent.py existed, per CLAUDE.md's test-first rule.
 """
@@ -250,11 +253,23 @@ def test_agents_for_mode_mock_returns_the_mock_pair():
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("mode, phase", [("replay", "P4.3"), ("live", "P5")])
-def test_agents_for_mode_names_the_phase_that_lands_the_missing_mode(mode, phase):
-    with pytest.raises(NotImplementedError) as excinfo:
-        agents_for_mode(mode)
-    assert phase in str(excinfo.value)
+def test_no_mode_can_quietly_return_a_mock_where_a_model_was_asked_for():
+    """The half-live trap, restated for P6. Through P5 this was a refusal, because
+    returning `ClaudeAgent1` + `MockAgent2` would have run, looked fine, and put a green
+    evaluation against roles no model decided. Both halves are real now, so the guard
+    becomes a positive assertion instead of an exception — but the property it protects
+    is the same one, and it is the reason neither mode falls back.
+
+    (The mode switch's own behavior is covered in `test_claude_agent2.py`; this test
+    lives here because it is a statement about the *mocks*.)"""
+
+    from ai.agent import ClaudeAgent1, ClaudeAgent2
+
+    agent1, agent2 = agents_for_mode("live", client=object())
+
+    assert not isinstance(agent1, (MockAgent1, MockAgent2))
+    assert not isinstance(agent2, (MockAgent1, MockAgent2))
+    assert isinstance(agent1, ClaudeAgent1) and isinstance(agent2, ClaudeAgent2)
 
 
 @pytest.mark.unit

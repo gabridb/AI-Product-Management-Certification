@@ -1,0 +1,10 @@
+{# Shared by all four sidebar card types. Conditional on purpose: `undo` with an
+   empty stack reverts nothing but still stamps clerk_action "undone", so a button
+   drawn without history would report an action that did not happen. `entity.undoable`
+   comes from review.present(state, undoable=service.undoable(case_id)). #}
+{% if entity.undoable %}
+<form hx-post="/review/{{ view.case_id }}/undo" hx-target="#review-main" hx-swap="innerHTML">
+  <input type="hidden" name="canonical" value="{{ entity.entity }}">
+  <button class="btn btn-secondary" type="submit">Undo</button>
+</form>
+{% endif %}

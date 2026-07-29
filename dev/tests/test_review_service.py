@@ -183,6 +183,80 @@ def test_undo_without_prior_correction_is_noop_on_role(service):
     assert entity["clerk_action"] == "undone"
 
 
+# --- `undoable`: the read side of the undo history -----------------------------------
+#
+# The test above is exactly why this exists. An `undo` with an empty stack reverts
+# nothing but still stamps `clerk_action: "undone"`, so a card that offers the button
+# unconditionally reports an action that did not happen. The UI has to be able to ask
+# whether there is anything to pop before it draws the button.
+
+
+@pytest.mark.unit
+def test_undoable_is_empty_before_any_correction(service):
+    assert service.undoable("case_06_correction") == []
+
+
+@pytest.mark.unit
+def test_undoable_names_the_entity_after_a_correction(service):
+    service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "lawyer")
+    assert service.undoable("case_06_correction") == ["DOROTHY MAE PRESTON"]
+
+
+@pytest.mark.unit
+def test_undoable_is_per_entity_not_per_case(service):
+    service.correct_role("case_01_happy_path", "MICHAEL ANTHONY REYES", "witness")
+    undoable = service.undoable("case_01_happy_path")
+    assert undoable == ["MICHAEL ANTHONY REYES"]
+    assert "RENATA IBARRA" not in undoable
+
+
+@pytest.mark.unit
+def test_undoable_forgets_the_entity_once_the_undo_pops_it(service):
+    service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "lawyer")
+    service.undo("case_06_correction", "DOROTHY MAE PRESTON")
+    assert service.undoable("case_06_correction") == []
+
+
+@pytest.mark.unit
+def test_undoable_reports_a_name_once_however_many_corrections(service):
+    """The stack holds one frame per correction; the UI needs the *set* of names."""
+
+    service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "lawyer")
+    service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "family_member")
+    assert service.undoable("case_06_correction") == ["DOROTHY MAE PRESTON"]
+
+
+@pytest.mark.unit
+def test_undoable_is_isolated_per_case(service):
+    service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "lawyer")
+    assert service.undoable("case_01_happy_path") == []
+
+
+@pytest.mark.unit
+def test_present_marks_only_the_entities_with_undo_history(service):
+    state = service.correct_role("case_06_correction", "DOROTHY MAE PRESTON", "lawyer")
+    view = review.present(state, undoable=service.undoable("case_06_correction"))
+    marked = {
+        entity["entity"]
+        for bucket in ("anonymized", "kept", "escalated", "pending")
+        for entity in view[bucket]
+        if entity["undoable"]
+    }
+    assert marked == {"DOROTHY MAE PRESTON"}
+
+
+@pytest.mark.unit
+def test_present_marks_nothing_undoable_when_not_told(service):
+    """The default is "no history", so a caller that cannot answer draws no button."""
+
+    view = review.present(service.load("case_06_correction"))
+    assert not any(
+        entity["undoable"]
+        for bucket in ("anonymized", "kept", "escalated", "pending")
+        for entity in view[bucket]
+    )
+
+
 @pytest.mark.unit
 def test_add_entity_creates_pending_card(service):
     text, offset = selection_in(service, "case_01_happy_path", "Assistant District Attorney")
