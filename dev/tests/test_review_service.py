@@ -165,14 +165,14 @@ def test_undo_puts_the_document_back_byte_for_byte(service):
     """
 
     before = service.load("case_05_escalation")
-    corrected = service.correct_role("case_05_escalation", "KATIA", "minor")
-    substitute = _find(corrected, "KATIA")["substitute"]
+    corrected = service.correct_role("case_05_escalation", "ADAEZE OKONKWO", "guardian")
+    substitute = _find(corrected, "ADAEZE OKONKWO")["substitute"]
     assert substitute in corrected["final_document"]
 
-    after = service.undo("case_05_escalation", "KATIA")
+    after = service.undo("case_05_escalation", "ADAEZE OKONKWO")
     assert after["final_document"] == before["final_document"]
     assert substitute not in after["final_document"]
-    assert _find(after, "KATIA")["positions"] == _find(before, "KATIA")["positions"]
+    assert _find(after, "ADAEZE OKONKWO")["positions"] == _find(before, "ADAEZE OKONKWO")["positions"]
 
 
 @pytest.mark.unit
@@ -287,13 +287,15 @@ def test_resolving_an_escalation_clears_the_root_escalation_list(service):
     autonomous_resolution read. Found in the 2026-07-27 code review."""
 
     before = service.load("case_05_escalation")
-    assert [e["entity"] for e in before["escalations"]] == ["KATIA"]
+    assert [e["entity"] for e in before["escalations"]] == ["KATIA", "ADAEZE OKONKWO"]
 
-    state = service.correct_role("case_05_escalation", "KATIA", "minor")
-    entity = _find(state, "KATIA")
+    state = service.correct_role("case_05_escalation", "ADAEZE OKONKWO", "guardian")
+    entity = _find(state, "ADAEZE OKONKWO")
     assert entity["escalated"] is False
     assert entity["escalation"] is None
-    assert state["escalations"] == []
+    # Resolving one leaves the other open — the root list is rebuilt from the
+    # entities, so it tracks exactly which are still waiting on somebody.
+    assert [e["entity"] for e in state["escalations"]] == ["KATIA"]
     assert validate_results_artifact(state) == []
 
 
@@ -303,10 +305,10 @@ def test_undo_restores_the_root_escalation_too(service):
     in both places, or the artifact reports an open escalation nowhere."""
 
     original = service.load("case_05_escalation")["escalations"]
-    service.correct_role("case_05_escalation", "KATIA", "minor")
-    state = service.undo("case_05_escalation", "KATIA")
+    service.correct_role("case_05_escalation", "ADAEZE OKONKWO", "guardian")
+    state = service.undo("case_05_escalation", "ADAEZE OKONKWO")
 
-    entity = _find(state, "KATIA")
+    entity = _find(state, "ADAEZE OKONKWO")
     assert entity["escalated"] is True
     assert entity["escalation"] is not None
     assert state["escalations"] == original
@@ -342,15 +344,23 @@ def test_mutations_leave_the_state_b7_valid(service):
 
 @pytest.mark.unit
 def test_resolving_an_escalation_anonymizes_the_name(service):
-    state = service.correct_role("case_05_escalation", "KATIA", "minor")
-    entity = _find(state, "KATIA")
+    state = service.correct_role("case_05_escalation", "ADAEZE OKONKWO", "guardian")
+    entity = _find(state, "ADAEZE OKONKWO")
     assert entity["substituted"] is True
     assert entity["substitute"]
-    assert "KATIA" not in state["final_document"]
-    # every one of the 20 mentions, not just the first
-    assert len(entity["positions"]) == 20
+    assert "ADAEZE OKONKWO" not in state["final_document"]
+    # every one of her mentions, not just the first — and each lands on one of the
+    # substitute's *forms*, not on the full name. KATIA carried this assertion until
+    # 2026-07-29 and had a one-token name, so "the full substitute is at every
+    # position" happened to hold; a two-token name is written "Eleanor Sullivan"
+    # once and "Ms. Sullivan" or "Sullivan" thereafter, which is exactly the
+    # isomorphic shape `core/substitutes` exists to produce.
+    from core.replace import entity_forms
+
+    assert len(entity["positions"]) == 4
+    forms = entity_forms(entity)
     assert all(
-        state["final_document"].startswith(entity["substitute"], position)
+        any(state["final_document"].startswith(form, position) for form in forms)
         for position in entity["positions"]
     )
     assert validate_results_artifact(state) == []

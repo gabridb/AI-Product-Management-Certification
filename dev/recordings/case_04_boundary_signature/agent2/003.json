@@ -12,7 +12,7 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_011dAsUvFECBVdaJJaciDm7N",
+        "id": "toolu_bdrk_01AmmgbTQFCM3phfes5c28Yx",
         "input": {
           "name": "MALCOLM HARTLEY"
         },
@@ -21,7 +21,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785337855-REWwMAPhrNthAlDwsI3h",
+    "id": "gen-1785348564-8RvAy7Gt9RXpjAs6NN2z",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",

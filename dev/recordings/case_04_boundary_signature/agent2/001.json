@@ -1,5 +1,5 @@
 {
-  "request_hash": "f18923eb50a52c400ee558180a7505544e87d67f5027572eac49f5f52c68c99a",
+  "request_hash": "7007a582c516af1641a9d8a22f27c393ae89b830a9ba2f4b59d9b673a4805599",
   "response": {
     "container": null,
     "content": [
@@ -12,7 +12,7 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01Cui6n8UgXbKncrzdAvJ5uN",
+        "id": "toolu_bdrk_014SD83p2UfaMcN6EYnnL15p",
         "input": {
           "confidence": "high",
           "detected_roles": [
@@ -20,7 +20,7 @@
           ],
           "entity": "ELLIS CARTWRIGHT",
           "gender": "male",
-          "justification": "ELLIS CARTWRIGHT appears in the case caption as the party bringing the civil action against DELACROIX FARMS LLC, and the body text refers to him with the pronoun \"he\" when describing his testimony about the boundary dispute.",
+          "justification": "ELLIS CARTWRIGHT appears as the plaintiff in the case caption \"ELLIS CARTWRIGHT v. DELACROIX FARMS LLC\" and testifies as a party to the boundary dispute, with pronouns establishing male gender.",
           "structure": {
             "first_names": 1,
             "married_surname": false,
@@ -34,7 +34,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785337845-VgCwjOzvj6HBsY1P8jSs",
+    "id": "gen-1785348556-JlK7H7JufR1MTLxbmbv2",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -49,16 +49,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.005271,
+      "cost": 0.005261,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.001685,
-        "upstream_inference_cost": 0.005271,
+        "upstream_inference_completions_cost": 0.001675,
+        "upstream_inference_cost": 0.005261,
         "upstream_inference_prompt_cost": 0.003586
       },
       "inference_geo": null,
       "input_tokens": 3586,
       "is_byok": false,
-      "output_tokens": 337,
+      "output_tokens": 335,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

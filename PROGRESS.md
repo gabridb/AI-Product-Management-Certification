@@ -1,10 +1,12 @@
 # Progress
 
-## Status: P6's exit criterion has been run four times. **0 leaks, 0 over-redactions, every role correct, and the published document byte-identical on every run** — 5 of 7 cases PASS at best, and the two that do not are answer-key questions with evidence attached
+## Status: **one open decision away from 7/7 live.** 0 leaks, 0 over-redactions, every role correct, both escalations correct, and every remaining divergence is `expected_tool_calls`
 
-> **Two decisions are waiting** — see "The two open questions" below. Neither is a bug. The first is that `expected_tool_calls` grades the model's *path*, which varies run to run while the output does not; the second is that case 5 asks for uncertainty about a role that is not uncertain. Everything the runs found that *was* code has been fixed: seven defects, five of them invisible to every mock-mode green this repo has ever had.
+> **`expected_tool_calls` is the only thing failing** — cases 3, 5 and 6, and nothing else, on any case. It grades the model's *path*, which varies run to run while the published output does not. Replacing it with required/forbidden relations (question 1 below) takes the corpus from 4/7 to 7/7 without weakening any property the product depends on. That is a change to B.6's pinned semantics, so it is Gabriel's to approve.
+>
+> Question 2 is **resolved**: case 5 escalates on a question that decides whether a real name is published, and it worked on the first live run.
 
-**Total live spend to date: $0.85** ($0.046 in P5, then $0.220 / $0.187 / $0.197 / $0.212 across four P6 corpus runs). The last run is what `dev/recordings/` holds; it replays byte-for-byte at zero cost, so no prompt experiment needs paying for twice.
+`pytest`: **753 passed**. Mock mode **7/7**. `--mode replay` reproduces the live run exactly, hash-checked. **Total live spend: $1.07** ($0.046 in P5, then $0.220 / $0.187 / $0.197 / $0.212 / $0.223 across five P6 corpus runs). The last run is what `dev/recordings/` holds, so no prompt experiment needs paying for twice.
 
 **Credentials live in `.env` now** (2026-07-29, Gabriel's preference over a shell variable). `cp .env.example .env`, paste the key, done — `.env` is gitignored and `.env.example` is the committed template. Read in exactly one place, `ai/agent.build_client()`. A real environment variable still wins over the file, so `OPENROUTER_API_KEY=... python ...` keeps working for a one-off run against a different key.
 
@@ -37,9 +39,26 @@ ORDER ON MOTION TO CONTINUE TRIAL
 
 So `[]` was wrong for cases 1, 2, 3 — **already changed to `["search_in_document"]`, Gabriel-approved 2026-07-29** — but the exact-set check then broke case 6 (whose plaintiff is also captioned) and, on the next run, case 3 in the opposite direction. Chasing it with more key edits is fitting a key to a single sample.
 
+**As of the fifth run this is the only check still failing anywhere.** Cases 3, 5 and 6 diverge on tool calls and on nothing else; no leak, no over-redaction, no role error, no entity error, no escalation error, on any case.
+
 **The recommendation is to change the shape of the check, not the values in the keys**: replace one exact set with two relations — tools the case **requires** (case 4 must reach the signature block; a case that solves it without searching has found a shortcut worth knowing about) and tools it **forbids** (case 5 must not search for an unwritten fact). A case that searches twice instead of once would then pass, because it should. This changes B.6's pinned `[]` semantics (P0), which is why it is written here rather than done.
 
-### 2. Case 5 asks for uncertainty about a role that is not uncertain
+### 2. RESOLVED 2026-07-29 — case 5 now escalates, on a question that matters
+
+Gabriel's call: give the case a candidate role on each side of the boundary. Done, and it works live on the first try.
+
+`ADAEZE OKONKWO` is now named in the document — she was always in it, as the unnamed "counsel appointed to represent KATIA's interests". The appointing order recites neither of the two provisions it could have been made under, the two are alternatives, no notice of appearance was filed, and the record does not say whether she is admitted to practice. So she is either a **guardian ad litem** (`guardian`, index 7, must-anonymize) or **appointed counsel** (`lawyer`, index 10, must-not-touch) — **one on each side of the BOUNDARY**, which is the whole difference from KATIA: here the open question decides whether a real name is published. `role_dependent: true`.
+
+Live, the agent returned `["lawyer", "guardian"]` at low confidence and named the reason: *"the appointment order explicitly does not indicate whether OKONKWO was appointed under the provision for counsel or for guardian ad litem ... leaving her role indeterminate between these two alternatives."* The pipeline escalated it. That is Beat B, working.
+
+**KATIA now escalates too**, which is p1.2 landing on her at last, and it is correct — the Court reserved her age and the prompt says a reserved question stays reserved. The key expects both. But the two are not the same kind of escalation, and the difference is worth keeping in view: **OKONKWO's is decisive and KATIA's is precautionary.** Whatever a clerk decides about KATIA, she is substituted either way, so that card asks for a decision that cannot change the document. Nothing in the system can currently tell the two apart, because the agent reports the role it settled on rather than the alternatives it was choosing between. Recorded rather than papered over; a fix would mean asking B.3 for the runner-up role, which is a design change.
+
+Two other things this needed:
+
+- **B.6 extension: an entity can name its own escalation** with `"escalates": "<category>"`. Attribution used to be positional — the first N entities take the N declared categories — which is well-defined only while the escalating entity happens to be mentioned first. KATIA opens the order and OKONKWO appears halfway down it, so positional attribution would have pinned the escalation on the wrong person while looking perfectly correct. Position is still the fallback for keys that do not use the field.
+- **A test that had been passing for the wrong reason.** `test_resolving_an_escalation_anonymizes_the_name` asserted the full substitute stands at every recorded position. That held only because KATIA has a one-token name; a two-token name is written "Eleanor Sullivan" once and "Ms. Sullivan" or "Sullivan" thereafter, which is exactly the isomorphic shape `core/substitutes` exists to produce. It now checks the position against the entity's *forms*.
+
+### 2 (original) — the diagnosis that got there
 
 Earlier notes here said the document had stopped withholding KATIA's age. **That was wrong** — a keyword count mistaken for a reading. The order is well built and does exactly what it should: the Court records that it "declines to make a finding regarding KATIA's age" and "reserves ruling on that threshold question."
 

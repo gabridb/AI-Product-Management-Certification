@@ -1,18 +1,18 @@
 {
-  "request_hash": "3132a6dbd9a829cfab4fe70637b357704ca0ec1a44b8580f5f37840590cdca16",
+  "request_hash": "2bd7f4bbdb0cb839f7a668f2dca4a2b802fbf3f4fed1949fbd219f682e319a0e",
   "response": {
     "container": null,
     "content": [
       {
         "citations": [],
-        "text": "The search shows OAKRIDGE PROPERTY MANAGEMENT appears only in the case caption in the header. The caption format \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT\" clearly establishes the procedural positions: Helen Brennan is the plaintiff and OAKRIDGE PROPERTY MANAGEMENT is the defendant in this civil action.\n\nThe surrounding text confirms this is a civil trial (TRIAL ORDER) where the court heard testimony about \"the condition of the leased premises,\" which is consistent with a landlord-tenant dispute where the property management company would be the defendant.\n\nOAKRIDGE PROPERTY MANAGEMENT is a named organization (indicated by the corporate-style name with \"PROPERTY MANAGEMENT\"), making it a legal entity. As instructed, a company that is sued is classified as `legal_entity`, not `defendant` — the procedural position is recorded elsewhere.",
+        "text": "The search shows OAKRIDGE PROPERTY MANAGEMENT appears only in the case caption in the header. The caption format \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT\" clearly establishes the procedural positions: Helen Brennan is the plaintiff and OAKRIDGE PROPERTY MANAGEMENT is the defendant in this civil action.\n\nThe surrounding text confirms this is a civil trial (TRIAL ORDER) where the court heard testimony about \"the condition of the leased premises,\" which is consistent with a landlord-tenant dispute where the property management company would be the defendant.\n\nOAKRIDGE PROPERTY MANAGEMENT is a named organization (indicated by the corporate-style name), making it a legal entity. As instructed, a company that is sued is classified as `legal_entity`, not `defendant` — the procedural position is recorded elsewhere.",
         "type": "text"
       },
       {
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01MnXtf8D4DHFYW8hMuV2RCc",
+        "id": "toolu_bdrk_01RZiUAWLc2QcimaHvMuvyjt",
         "input": {
           "confidence": "high",
           "detected_roles": [
@@ -20,7 +20,7 @@
           ],
           "entity": "OAKRIDGE PROPERTY MANAGEMENT",
           "gender": "not_applicable",
-          "justification": "OAKRIDGE PROPERTY MANAGEMENT appears in the case caption as the named defendant in the civil action \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT,\" establishing it as a legal entity party to the proceeding.",
+          "justification": "The entity appears in the case caption as \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT,\" establishing it as the defendant in a civil action; it is a named organization, not a natural person.",
           "structure": {
             "first_names": 0,
             "married_surname": false,
@@ -34,7 +34,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785337886-nd8XavUffbXNV5jQupps",
+    "id": "gen-1785348603-LsYxgFM8ykgF3EG45eph",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -49,16 +49,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.005544,
+      "cost": 0.005499,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.00218,
-        "upstream_inference_cost": 0.005544,
+        "upstream_inference_completions_cost": 0.002135,
+        "upstream_inference_cost": 0.005499,
         "upstream_inference_prompt_cost": 0.003364
       },
       "inference_geo": null,
       "input_tokens": 3364,
       "is_byok": false,
-      "output_tokens": 436,
+      "output_tokens": 427,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

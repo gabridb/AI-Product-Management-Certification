@@ -354,22 +354,32 @@ def test_process_registers_every_entity_and_traces_the_run():
 @pytest.mark.unit
 def test_low_confidence_escalates_and_is_not_substituted():
     """§T.4.5 — the branch case 5 exercises. An entity waiting on a human is not
-    quietly anonymized on a provisional role, so KATIA's real name is still in the
-    document: that is not a leak, it is an unpublished document in review."""
+    quietly anonymized on a provisional role, so her real name is still in the
+    document: that is not a leak, it is an unpublished document in review.
+
+    The escalating entity moved from KATIA to ADAEZE OKONKWO on 2026-07-29, and the
+    move is what gives this assertion teeth. KATIA's open question was her age, and
+    both readings of her *role* sit above the boundary, so she was going to be
+    substituted either way. OKONKWO is either a guardian ad litem or appointed
+    counsel — opposite sides — so whether her real name is published is exactly what
+    the clerk is being asked."""
 
     key, document = load_case("case_05_escalation")
     agent1, agent2 = mock_agents(key)
 
     artifact = process(document, case_id="case_05_escalation", agent1=agent1, agent2=agent2)
 
-    katia = find(artifact, "KATIA")
-    assert katia["escalated"] is True
-    assert katia["escalation"]["category"] == "low_confidence"
-    assert katia["substituted"] is False
-    assert artifact["escalations"] == [
-        {"entity": "KATIA", "category": "low_confidence", "reason": katia["escalation"]["reason"]}
-    ]
-    assert "KATIA" in artifact["final_document"]
+    okonkwo = find(artifact, "ADAEZE OKONKWO")
+    assert okonkwo["escalated"] is True
+    assert okonkwo["escalation"]["category"] == "low_confidence"
+    assert okonkwo["substituted"] is False
+    assert [e["entity"] for e in artifact["escalations"]] == ["KATIA", "ADAEZE OKONKWO"]
+    assert "ADAEZE OKONKWO" in artifact["final_document"]
+    # Both are waiting on a clerk, and only one of the two decisions can change the
+    # document: KATIA is substituted whichever way her role resolves, OKONKWO is not.
+    # The key records that asymmetry; nothing in the pipeline can see it, because the
+    # agent reports the role it settled on and not the alternatives it weighed.
+    assert find(artifact, "KATIA")["substituted"] is False
 
 
 @pytest.mark.unit

@@ -1,5 +1,5 @@
 {
-  "request_hash": "24f7cfea19830426c7f7ac6d6ef31fbdb841d70aa6f2dd919ffea271e53fa3e6",
+  "request_hash": "5ea06faa15215aeb942d2858dc9eb42d710aa65b3c4019b86e8ebc41609a8622",
   "response": {
     "container": null,
     "content": [
@@ -7,12 +7,19 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01TyvZE8MBVxckMBqLSfsTMm",
+        "id": "toolu_bdrk_01HS4ZN2cS5p7F1t8kima8MJ",
         "input": {
           "entities": [
             {
               "canonical_name": "KATIA",
               "variants": []
+            },
+            {
+              "canonical_name": "ADAEZE OKONKWO",
+              "variants": [
+                "Ms. Okonkwo",
+                "OKONKWO"
+              ]
             }
           ]
         },
@@ -21,7 +28,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785337862-CrOilwH1E34vVhfy70kP",
+    "id": "gen-1785348570-C0CHsfDEDHnRGA5uM1VY",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -36,16 +43,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.002938,
+      "cost": 0.003352,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.000295,
-        "upstream_inference_cost": 0.002938,
-        "upstream_inference_prompt_cost": 0.002643
+        "upstream_inference_completions_cost": 0.00052,
+        "upstream_inference_cost": 0.003352,
+        "upstream_inference_prompt_cost": 0.002832
       },
       "inference_geo": null,
-      "input_tokens": 2643,
+      "input_tokens": 2832,
       "is_byok": false,
-      "output_tokens": 59,
+      "output_tokens": 104,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

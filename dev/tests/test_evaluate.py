@@ -77,7 +77,7 @@ def test_zero_leaks_and_zero_over_redactions(runs):
 
     assert report["totals"]["leaks"] == 0
     assert report["totals"]["over_redactions"] == 0
-    assert report["totals"]["escalations"] == 1  # case 5, and only case 5
+    assert report["totals"]["escalations"] == 2  # case 5, and only case 5
 
 
 @pytest.mark.mock

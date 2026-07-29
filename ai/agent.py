@@ -123,9 +123,15 @@ def declared_escalations(expected_behavior: dict, entities: list[dict]) -> dict[
     Read from the key rather than from the case id: a key carrying
     `grading: "role_not_graded_when_escalated"` is saying its document deliberately
     leaves a role unresolvable, so `role` there records the resolution a *human*
-    reaches (B.6, 2026-07-27). Attribution is positional — the first N entities take
-    the N declared categories — which is only well-defined because the plan requires
-    a key's entities to be ordered by first mention (§2).
+    reaches (B.6, 2026-07-27).
+
+    An entity may name its own category with `escalates` (B.6 extension,
+    2026-07-29), and that is the form to prefer. The original rule was positional —
+    the first N entities take the N declared categories — which is well-defined only
+    while the entity whose role is open happens to be the first one mentioned. Case 5
+    stopped satisfying that the moment its open question moved off its opening
+    paragraph, and positional attribution would have pinned the escalation on the
+    wrong person while looking perfectly correct.
     """
 
     if expected_behavior.get("grading") != "role_not_graded_when_escalated":
@@ -137,6 +143,18 @@ def declared_escalations(expected_behavior: dict, entities: list[dict]) -> dict[
             f"key declares {count} escalation(s) and {len(categories)} category(ies) over "
             f"{len(entities)} entities — cannot derive which entity escalates"
         )
+
+    named = {
+        entity["canonical"]: entity["escalates"] for entity in entities if entity.get("escalates")
+    }
+    if named:
+        if sorted(named.values()) != sorted(categories):
+            raise ValueError(
+                f"key names escalations {sorted(named.values())} on its entities but declares "
+                f"{sorted(categories)} in expected_behavior — the two must agree"
+            )
+        return named
+
     return {
         entity["canonical"]: category for entity, category in zip(entities[:count], categories)
     }

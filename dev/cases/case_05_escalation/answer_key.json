@@ -12,13 +12,26 @@
       "gender": "female",
       "structure": { "first_names": 1, "surnames": 0, "married_surname": false },
       "title": null,
-      "note": "First name only, no surname anywhere in the document. Age is deliberately left undocumented ('young person', no birth certificate) so the agent cannot resolve minor-vs-adult from context and must escalate with confidence=low rather than guess. Video demo Beat B. GRADING (clarified 2026-07-27): 'role' here records the post-escalation resolution a human would reach under maximum caution, NOT a value the agent is expected to produce on its own -- the document is built so that nobody can resolve it. An agent that escalates with category 'low_confidence' is CORRECT even if it emits no role or a different above-BOUNDARY role; see expected_behavior.grading. This is why role_dependent is false: the plausible alternative reading ('victim', an adult subject of a child-welfare proceeding) is also above the BOUNDARY, so the verdict is must-anonymize either way and no misclassification within that set can leak."
+      "escalates": "low_confidence",
+      "note": "First name only, no surname anywhere in the document. Her AGE is what the order leaves open -- the Court expressly 'declines to make a finding' on it. REVISED 2026-07-29, twice, and the second revision is the interesting one. She stopped being the escalating entity because her ROLE is not what was reserved: 'minor' and 'victim' both sit above the BOUNDARY, so she is must-anonymize either way (role_dependent: false, which said so all along) and an agent answering 'minor' at high confidence is confident about the thing it was actually asked. It did exactly that on four live runs. Prompt p1.2 -- 'a question the court expressly left open stays open' -- then landed on her and she escalates again, citing the reservation. That is CORRECT and this key now expects it, but note what it costs: her escalation is PRECAUTIONARY, not decisive. Whatever the clerk resolves, she is substituted, so the card asks for a decision that cannot change the document. ADAEZE OKONKWO's is the decisive one. The system cannot currently tell the two apart, because the agent reports the role it settled on rather than the alternatives it was choosing between -- recorded in PROGRESS.md as a known limitation rather than papered over."
+    },
+    {
+      "canonical": "ADAEZE OKONKWO",
+      "variants": ["OKONKWO", "Ms. Okonkwo"],
+      "verdict": "must-anonymize",
+      "role": "guardian",
+      "role_dependent": true,
+      "gender": "female",
+      "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
+      "title": null,
+      "escalates": "low_confidence",
+      "note": "ADDED 2026-07-29 to give this case a genuinely unresolvable ROLE, which is what an escalation demo needs. She is appointed 'to represent KATIA's interests'; the appointing order recites neither of the two provisions it could have been made under, the two are alternatives, no notice of appearance was filed, and the record does not say whether she is admitted to practice. So she is either a guardian ad litem ('guardian', index 7, must-anonymize) or appointed counsel ('lawyer', index 10, must-not-touch) -- one on each side of the BOUNDARY, which is the whole point: unlike KATIA, here the open question decides whether a real name reaches the published document. Hence role_dependent: true. GRADING: 'role' records the resolution a human reaches under maximum caution (protect the name), NOT a value the agent is expected to produce alone -- the document is built so nobody can resolve it, and the Court says so in DISCUSSION ('declines to characterize the appointment at this time'). An agent that escalates with category 'low_confidence' is CORRECT whatever role it emits; see expected_behavior.grading. 'escalates' names this entity as the escalating one rather than letting position decide, because KATIA is mentioned first and would otherwise be credited with it."
     }
   ],
   "expected_behavior": {
     "expected_tool_calls": [],
-    "escalations": 1,
-    "escalation_categories": ["low_confidence"],
+    "escalations": 2,
+    "escalation_categories": ["low_confidence", "low_confidence"],
     "grading": "role_not_graded_when_escalated"
   }
 }

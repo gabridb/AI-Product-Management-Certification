@@ -138,7 +138,7 @@ def test_mock_agent2_returns_low_confidence_on_the_escalation_case():
     key = load_key("case_05_escalation")
     document = load_document("case_05_escalation")
 
-    result = MockAgent2(key).classify(entity_for(key, "KATIA"), document)
+    result = MockAgent2(key).classify(entity_for(key, "ADAEZE OKONKWO"), document)
 
     assert result.confidence == "low"
     assert result.escalated is False
@@ -217,7 +217,60 @@ def test_declared_escalations_reads_the_key_not_the_case_id():
 
     declared = declared_escalations(key["expected_behavior"], key["entities"])
 
-    assert declared == {"KATIA": "low_confidence"}
+    assert declared == {"KATIA": "low_confidence", "ADAEZE OKONKWO": "low_confidence"}
+
+
+@pytest.mark.unit
+def test_an_entity_can_name_its_own_escalation_instead_of_taking_it_by_position():
+    """B.6 extension, 2026-07-29. Positional attribution — the first N entities take
+    the N declared categories — only works while the escalating entity happens to be
+    the first one mentioned. Case 5's is not: KATIA opens the order and the entity
+    whose role is genuinely open appears halfway down it. `escalates` says which."""
+
+    behavior = {
+        "grading": "role_not_graded_when_escalated",
+        "escalations": 1,
+        "escalation_categories": ["low_confidence"],
+    }
+    entities = [
+        {"canonical": "FIRST MENTIONED"},
+        {"canonical": "THE OPEN ONE", "escalates": "low_confidence"},
+    ]
+
+    assert declared_escalations(behavior, entities) == {"THE OPEN ONE": "low_confidence"}
+
+
+@pytest.mark.unit
+def test_position_still_attributes_when_no_entity_claims_an_escalation():
+    """The old rule stays for keys that do not use the new field."""
+
+    behavior = {
+        "grading": "role_not_graded_when_escalated",
+        "escalations": 1,
+        "escalation_categories": ["low_confidence"],
+    }
+    entities = [{"canonical": "FIRST MENTIONED"}, {"canonical": "SECOND"}]
+
+    assert declared_escalations(behavior, entities) == {"FIRST MENTIONED": "low_confidence"}
+
+
+@pytest.mark.unit
+def test_explicit_escalations_must_agree_with_the_declared_categories():
+    """A key that names two escalating entities while declaring one escalation is
+    incoherent, and guessing which it meant is how a grader starts lying."""
+
+    behavior = {
+        "grading": "role_not_graded_when_escalated",
+        "escalations": 1,
+        "escalation_categories": ["low_confidence"],
+    }
+    entities = [
+        {"canonical": "ONE", "escalates": "low_confidence"},
+        {"canonical": "TWO", "escalates": "low_confidence"},
+    ]
+
+    with pytest.raises(ValueError):
+        declared_escalations(behavior, entities)
 
 
 @pytest.mark.unit

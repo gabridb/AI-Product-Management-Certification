@@ -242,12 +242,13 @@ def test_multi_document_case_declares_per_document_behavior(case):
 
 
 def test_escalation_case_names_its_categories_and_grading_rule(case):
-    """case_05's document is built so minor-vs-adult is unresolvable, so the
-    key's `role` is the human resolution, not an agent expectation."""
+    """case_05 declares two open questions the Court itself refuses to close — the
+    subject's age and her representative's capacity — so both keys' `role` fields
+    record the human resolution rather than an agent expectation."""
 
     behavior = case("case_05_escalation")["answer_key"]["expected_behavior"]
-    assert behavior["escalations"] == 1
-    assert behavior["escalation_categories"] == ["low_confidence"]
+    assert behavior["escalations"] == 2
+    assert behavior["escalation_categories"] == ["low_confidence", "low_confidence"]
     assert behavior["grading"] == "role_not_graded_when_escalated"
 
 
