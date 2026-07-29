@@ -770,19 +770,49 @@ class ToolBox:
         self._registry = registry if registry is not None else DocumentRegistry()
 
     def search_in_document(self, name: str) -> dict:
+        """Every distinct paragraph the name appears in, with where and how often.
+
+        **One entry per paragraph, not per occurrence.** Mentions cluster — a party is
+        named three times in the sentence that describes what they did — and answering
+        per occurrence returned the same paragraph three times running. On case 5,
+        whose subject is named 20 times in a short order, that came back as 15,167
+        characters of echoes, and the paragraph the case turns on (the Court declining
+        to find her age) was lost among copies of the paragraphs around it. The agent
+        answered confidently from the framing it had already been shown.
+
+        Repetition is not evidence, and volume is the specific thing this tool exists
+        to avoid: Agent 2 is given a bounded window precisely so it has to ask, and a
+        search that hands back the document several times over gives that up.
+
+        The unit is the **containing paragraph**, not `surrounding_paragraph`'s
+        ±`CONTEXT_CHARS` window. The window is right for the opening context, where the
+        agent has nothing else and neighbouring material is worth having; it is wrong
+        here, because two mentions in one paragraph produce two *different* windows and
+        deduplicating them removes almost nothing. Case 5 went from 20 entries to 14
+        that way, and to 8 once the unit was the paragraph.
+        """
+
         positions = find_entity_positions(self._document, [name])
-        return {
-            "name": name,
-            "hits": [
-                {
+        bounds = paragraph_bounds(self._document)
+        hits: dict[tuple[int, int], dict] = {}
+        for position in positions:
+            span = next(
+                ((s, e) for s, e in bounds if s <= position < e),
+                (position, min(len(self._document), position + len(name))),
+            )
+            hit = hits.get(span)
+            if hit is None:
+                hits[span] = {
                     "position": position,
                     "zone": zone_label(position, len(self._document)),
-                    "paragraph": surrounding_paragraph(self._document, position),
+                    "paragraph": self._document[span[0] : span[1]].strip("\n"),
+                    "positions": [position],
+                    "mentions": 1,
                 }
-                for position in positions
-            ],
-            "count": len(positions),
-        }
+                continue
+            hit["positions"].append(position)
+            hit["mentions"] += 1
+        return {"name": name, "hits": list(hits.values()), "count": len(positions)}
 
     def lookup_registry(self, name: str) -> dict:
         record = self._registry.lookup(name)
@@ -1437,7 +1467,13 @@ class StubPatternGenerator(PatternGenerator):
 #          called reflexively on six of eight documents.
 #   p1.1 — organizations take an organization role; search before escalating on
 #          gender; the registry described by what is actually in it.
-AGENT2_PROMPT_VERSION = "p1.1"
+#   p1.2 — a question the court expressly left open stays open. Case 5's order records
+#          that the judge "declines to make a finding" on the subject's age, and the
+#          agent still answered `minor` at high confidence twice, reasoning from the
+#          kind of proceeding it is. The framing of a welfare hearing is its premise,
+#          not a finding, and resolving on the court's behalf is the one thing an
+#          anonymizer must not do quietly.
+AGENT2_PROMPT_VERSION = "p1.2"
 
 # The dedicated few-shot slot (P4.5). It is a marker rather than an f-string field so
 # that the prompt below stays readable as prose and can be diffed line by line.
@@ -1547,6 +1583,15 @@ text is consistent with a different role, or when the role turns on a fact the d
 never gives. A low-confidence answer is not a failed one: it routes the entity to a \
 human clerk who decides, which is exactly what should happen. Guessing `"high"` on an \
 unresolvable case is the failure, because nobody is asked to check it.
+
+**If the document says a question is open, it is open.** A court that writes that it \
+"declines to make a finding", "reserves ruling", or has been unable to establish some \
+fact has told you the answer is not in the record — and that statement outranks \
+anything you infer from the kind of proceeding it is. A welfare hearing is conducted as \
+though its subject is a child; that is the premise being tested, not a finding of fact. \
+Where the judge has declined to decide, you answer `"low"` and let the clerk decide, \
+because the one thing you must not do is resolve on the court's behalf a question the \
+court expressly left open.
 
 Prefer emitting a low-confidence classification over calling `escalate_to_human`. Both \
 reach the same clerk; the classification also tells them what you were thinking.

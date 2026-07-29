@@ -1,44 +1,40 @@
 {
-  "request_hash": "3ac1308ee4607b7d7ea56c8608f3fb4037a55123a4d60f5fe41b4b8f548faeb8",
+  "request_hash": "3132a6dbd9a829cfab4fe70637b357704ca0ec1a44b8580f5f37840590cdca16",
   "response": {
     "container": null,
     "content": [
       {
         "citations": [],
-        "text": "Based on the surrounding text provided, the role is clear from the document structure:\n\nThe case caption reads \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT,\" which is the standard civil litigation format of \"Plaintiff v. Defendant.\" OAKRIDGE PROPERTY MANAGEMENT appears as the defendant in this civil action. The document is a \"TRIAL ORDER\" from a district court, and the defendant is the party being sued by Helen Brennan.\n\nThe entity is a named company (property management company), making it a legal entity. Its role as defendant is established by its position in the case caption.",
+        "text": "The search shows OAKRIDGE PROPERTY MANAGEMENT appears only in the case caption in the header. The caption format \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT\" clearly establishes the procedural positions: Helen Brennan is the plaintiff and OAKRIDGE PROPERTY MANAGEMENT is the defendant in this civil action.\n\nThe surrounding text confirms this is a civil trial (TRIAL ORDER) where the court heard testimony about \"the condition of the leased premises,\" which is consistent with a landlord-tenant dispute where the property management company would be the defendant.\n\nOAKRIDGE PROPERTY MANAGEMENT is a named organization (indicated by the corporate-style name with \"PROPERTY MANAGEMENT\"), making it a legal entity. As instructed, a company that is sued is classified as `legal_entity`, not `defendant` — the procedural position is recorded elsewhere.",
         "type": "text"
       },
       {
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01UANpdpcUsNmMwoUX3Ls7TJ",
+        "id": "toolu_bdrk_01MnXtf8D4DHFYW8hMuV2RCc",
         "input": {
           "confidence": "high",
           "detected_roles": [
-            "defendant",
             "legal_entity"
           ],
           "entity": "OAKRIDGE PROPERTY MANAGEMENT",
           "gender": "not_applicable",
-          "justification": "The case caption \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT\" establishes the entity as the defendant in this civil action, and it is identified as a property management company, making it a legal entity.",
+          "justification": "OAKRIDGE PROPERTY MANAGEMENT appears in the case caption as the named defendant in the civil action \"HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT,\" establishing it as a legal entity party to the proceeding.",
           "structure": {
             "first_names": 0,
             "married_surname": false,
             "surnames": 0
           },
           "title": null,
-          "variants": [
-            "OAKRIDGE PROPERTY MANAGEMENT",
-            "the defendant"
-          ]
+          "variants": []
         },
         "name": "emit_classification",
         "type": "tool_use"
       }
     ],
     "context_management": null,
-    "id": "gen-1785333643-Mrf7IIukNiM1aBCYH8zD",
+    "id": "gen-1785337886-nd8XavUffbXNV5jQupps",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -53,16 +49,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.004845,
+      "cost": 0.005544,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.00198,
-        "upstream_inference_cost": 0.004845,
-        "upstream_inference_prompt_cost": 0.002865
+        "upstream_inference_completions_cost": 0.00218,
+        "upstream_inference_cost": 0.005544,
+        "upstream_inference_prompt_cost": 0.003364
       },
       "inference_geo": null,
-      "input_tokens": 2865,
+      "input_tokens": 3364,
       "is_byok": false,
-      "output_tokens": 396,
+      "output_tokens": 436,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

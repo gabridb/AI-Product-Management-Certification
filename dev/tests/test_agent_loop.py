@@ -131,6 +131,37 @@ def test_search_in_document_returns_every_hit_with_zone_and_paragraph():
         assert "JANE DOE" in hit["paragraph"]
 
 
+def test_search_returns_each_paragraph_once_however_often_the_name_appears():
+    """The tool used to answer per *occurrence*, repeating a whole paragraph for each
+    mention inside it — and that is what broke case 5.
+
+    KATIA is named 20 times in a 4,000-character order, mostly in clusters, so the
+    search came back as **15,167 characters** of the same few paragraphs repeated
+    three and four times running. The paragraph the case turns on — the Court
+    expressly declining to find her age — was in there, buried in its own echoes, and
+    the agent answered from the framing it had already seen. Handing back three copies
+    of a paragraph is not more evidence than one, and it undoes the bounded window the
+    whole design rests on.
+    """
+
+    document = (
+        "CASE CAPTION: STATE v. JANE DOE\n\n"
+        "JANE DOE testified. JANE DOE was present. Counsel for JANE DOE objected.\n\n"
+        + ("Body text. " * 50)
+        + "\n\nSigned, JANE DOE"
+    )
+
+    result = ToolBox(document).search_in_document("JANE DOE")
+
+    assert result["count"] == 5, "every occurrence is still counted"
+    paragraphs = [hit["paragraph"] for hit in result["hits"]]
+    assert len(paragraphs) == len(set(paragraphs)) == 3, paragraphs
+    # And the one carrying three mentions says so, rather than appearing three times.
+    crowded = next(hit for hit in result["hits"] if hit["mentions"] == 3)
+    assert crowded["positions"] == sorted(crowded["positions"])
+    assert len(crowded["positions"]) == 3
+
+
 def test_search_in_document_reports_a_name_that_is_not_there():
     result = ToolBox("A document without that name.").search_in_document("JANE DOE")
 

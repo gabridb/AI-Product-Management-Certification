@@ -151,6 +151,24 @@ def test_the_prompt_prefers_low_confidence_over_reaching_for_the_escalation_tool
 
 
 @pytest.mark.unit
+def test_the_prompt_forbids_resolving_what_the_court_left_open():
+    """p1.2, and case 5's whole reason to exist.
+
+    The order records that the judge "declines to make a finding" on KATIA's age and
+    "reserves ruling on that threshold question". The agent answered `minor` at high
+    confidence anyway — twice, across two runs and two versions of the search tool —
+    reasoning from the kind of proceeding it is. A welfare hearing is *conducted* as
+    though its subject is a child; that is its premise, not a finding, and an
+    anonymizer that closes a question the court left open has made a judicial decision
+    nobody asked it for.
+    """
+
+    assert "If the document says a question is open, it is open" in AGENT2_SYSTEM
+    assert "declines to make a finding" in AGENT2_SYSTEM
+    assert "reserves ruling" in AGENT2_SYSTEM
+
+
+@pytest.mark.unit
 def test_the_prompt_keeps_organizations_out_of_the_person_roles():
     """p1.1, and the clearest case of the prompt being right in general and silent on
     a case. "The party a civil action is brought against" describes DELACROIX FARMS

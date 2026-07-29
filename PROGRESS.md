@@ -1,20 +1,32 @@
 # Progress
 
-## Status: P6's exit criterion has been run, twice. **Cases 4, 6, 7a and 7b PASS live; 0 leaks, 0 over-redactions across all 8 documents.** Cases 1, 2, 3 and 5 fail on `expected_tool_calls`, and that is now a question for Gabriel, not a bug
+## Status: P6's exit criterion has been run four times. **0 leaks, 0 over-redactions, every role correct, and the published document byte-identical on every run** — 5 of 7 cases PASS at best, and the two that do not are answer-key questions with evidence attached
 
-> **Two decisions are waiting**, both of them about what the answer keys should say rather than about code — see "The two open questions" below. Everything the run found that *was* code has been fixed: five defects, four of them invisible to every mock-mode green this repo has ever had.
+> **Two decisions are waiting** — see "The two open questions" below. Neither is a bug. The first is that `expected_tool_calls` grades the model's *path*, which varies run to run while the output does not; the second is that case 5 asks for uncertainty about a role that is not uncertain. Everything the runs found that *was* code has been fixed: seven defects, five of them invisible to every mock-mode green this repo has ever had.
 
-**Total live spend to date: $0.46** ($0.046 in P5, $0.220 on the first P6 corpus run, $0.187 on the second). Both P6 runs are recorded in `dev/recordings/`; the second is committed and replays byte-for-byte at zero cost.
+**Total live spend to date: $0.85** ($0.046 in P5, then $0.220 / $0.187 / $0.197 / $0.212 across four P6 corpus runs). The last run is what `dev/recordings/` holds; it replays byte-for-byte at zero cost, so no prompt experiment needs paying for twice.
 
 **Credentials live in `.env` now** (2026-07-29, Gabriel's preference over a shell variable). `cp .env.example .env`, paste the key, done — `.env` is gitignored and `.env.example` is the committed template. Read in exactly one place, `ai/agent.build_client()`. A real environment variable still wins over the file, so `OPENROUTER_API_KEY=... python ...` keeps working for a one-off run against a different key.
 
 ## The two open questions
 
-Both are answer-key questions, both are Gabriel's under the authorship-split rule, and neither should be closed by loosening `dev/evaluate.py`.
+Both are Gabriel's. Neither is a bug, and neither should be closed by loosening a check without deciding to.
 
-**1. `expected_tool_calls: []` is unachievable for a captioned party (cases 1, 2, 3).** Every one of these three fails on a single `search_in_document` call, and the agent is right to make it. Agent 2 is handed the paragraph around an entity's *first* mention; for a captioned party that paragraph is the caption, and the caption states no role. Case 3's key reasons that "both roles are stated in the opening sentence, so the case stays zero-tool-calls" — true of the document, and the agent never sees that sentence. Verbatim, the entire context case 3's agent got for `DANIEL ROSS ASHWORTH`:
+### 1. `expected_tool_calls` grades something the model varies while the product does not
 
-```
+**Five live runs of the same corpus produced four different tool-call profiles, and byte-identical published documents every time.** That is the whole finding, and it is bigger than the three keys it started with.
+
+| run | 01 | 02 | 03 | 04 | 05 | 06 | 07a | 07b |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 14:26 | search | search | search | search | search | — | search | search |
+| 15:04 | search | search | search | search | search | search | search | search |
+| 15:09 | search | search | **—** | search | search | **lookup+search** | search | search |
+
+Across all three: **every `final_document` identical, every substitute identical, every role identical** (case 3 once reported `["defendant"]` and once `["defendant","lawyer"]` — precedence makes both land on the same anonymization, which is precedence doing its job). Case 2 made 1 search in one run and 3 in the next and published the same bytes. So `temperature: 0` is holding the *decisions* stable and not the *path*, and `expected_tool_calls` is an assertion about the path.
+
+It began as a narrower point, still true: for a captioned party the agent is handed the paragraph around the **first** mention, which is the caption, and a caption states no roles. Verbatim, all case 3's agent gets for `DANIEL ROSS ASHWORTH`:
+
+```text
 IN THE CIRCUIT COURT
 CASE NO. 24-CR-04187
 
@@ -23,14 +35,25 @@ STATE v. DANIEL ROSS ASHWORTH
 ORDER ON MOTION TO CONTINUE TRIAL
 ```
 
-Three options, in the order they seem defensible:
-  - **Change the three keys to expect `["search_in_document"]`.** Honest about what the design actually does — the bounded window plus a tool is the architecture, and a captioned party is precisely the case it was built for.
-  - **Raise `CONTEXT_CHARS` (600) so the first body paragraph fits.** Costs the §T.8 anti-theater property: case 4's agent currently sees 8% of its document, which is what makes `search_in_document` a real lookup rather than a re-read.
-  - **Move the first mention out of the caption in those documents.** Rewrites three case documents to protect an expectation, which is backwards.
+So `[]` was wrong for cases 1, 2, 3 — **already changed to `["search_in_document"]`, Gabriel-approved 2026-07-29** — but the exact-set check then broke case 6 (whose plaintiff is also captioned) and, on the next run, case 3 in the opposite direction. Chasing it with more key edits is fitting a key to a single sample.
 
-**2. Case 5's premise no longer holds: the model resolves KATIA confidently.** The key wants one `low_confidence` escalation, on the reasoning that her age is undocumented so minor-vs-adult is unresolvable. Live, the agent searched, read `IN RE: WELFARE OF A CHILD` plus the emergency removal, the kinship placement and the appointed counsel, and returned `minor` at high confidence — with a justification citing all four. It is not obviously wrong. The escalation demo (video Beat B) needs *an* unresolvable entity; either the document has to stop answering the question it poses, or case 5 needs a different unresolvable fact. **Do not fix this by loosening the checker** — an escalation the grader accepts without one having happened is worse than a failing case.
+**The recommendation is to change the shape of the check, not the values in the keys**: replace one exact set with two relations — tools the case **requires** (case 4 must reach the signature block; a case that solves it without searching has found a shortcut worth knowing about) and tools it **forbids** (case 5 must not search for an unwritten fact). A case that searches twice instead of once would then pass, because it should. This changes B.6's pinned `[]` semantics (P0), which is why it is written here rather than done.
 
-A third thing to know, not a question: **case 7a passes now.** The learning pair is built on document A being misclassified pre-learning so that a correction has something to teach; the agent classified `ROSALIND OYELARAN` correctly on the first try. P7's demo climax needs A to fail, so that case's design needs a look before P7, not after.
+### 2. Case 5 asks for uncertainty about a role that is not uncertain
+
+Earlier notes here said the document had stopped withholding KATIA's age. **That was wrong** — a keyword count mistaken for a reading. The order is well built and does exactly what it should: the Court records that it "declines to make a finding regarding KATIA's age" and "reserves ruling on that threshold question."
+
+Two real defects were found underneath that mistake and both are fixed. `search_in_document` answered per *occurrence*, repeating a whole paragraph for every mention inside it — KATIA is named 20 times, so the search returned **15,167 characters** of echoes with the decisive paragraphs buried among copies of their neighbours; it now answers per distinct paragraph with a mention count (**6,390 characters, 9 paragraphs**). And prompt **p1.2** now says that a question the court expressly left open stays open, naming the formulas.
+
+The agent still answers `minor` at high confidence — and it now says why, in its own justification: *"...is treated throughout as a minor subject to the court's protective jurisdiction, **despite the court's explicit reservation on the question of her age**."* It read the reservation, weighed it, and overrode it.
+
+**It is not wrong, and this is the actual diagnosis:** the case wants an unresolvable *role*, and KATIA's role is not what the court reserved. Her **age** is open; her **role** is `minor` or `victim`, and the key's own `role_dependent: false` records that both sit above the boundary, so she is must-anonymize either way. No anonymization decision rides on the open question, so the agent is confident about the thing it was asked and uncertain about a thing nobody asked it. Prompting that away would mean telling it something false.
+
+**To get a real escalation, the two candidate roles have to fall on *opposite sides* of the boundary** — then the open question actually decides whether a name is published. That is a case-design change, so it is Gabriel's; happy to draft one.
+
+### And one for P7, not a question
+
+**Case 7a passes now.** The learning pair is built on document A being misclassified pre-learning so a correction has something to teach, and the agent classified `ROSALIND OYELARAN` correctly on the first try, in all three runs. P7's demo climax needs A to fail. Worth looking at before P7 starts, not after.
 
 ## Done
 
@@ -43,7 +66,13 @@ A third thing to know, not a question: **case 7a passes now.** The learning pair
   - **Prompt p1.1 — three rules, each traceable to a document that failed.** An organization that is a party was reported `defendant`, which is true in English and which B.3 rejects for having no gender and no first name — twice, so `DELACROIX FARMS LLC` and `NORTHGATE HOLDINGS LLC` escalated to a clerk for a question needing no human at all; the prompt now says a company is never `defendant` or `plaintiff` **and why**. Case 4's plaintiff is named in the caption and gendered nine lines later, and p1.0's "do not search for a fact the document never states" was read as covering gender, producing an `indeterminate_gender` escalation on a document that says "he" six times. And `lookup_registry` was sold as "cheaper than reasoning it out", which invited calling it every time — it holds entities *already classified in this run*, so a lookup of the entity just handed over always misses. **All three landed:** case 4 went from 5 divergences to 0, 7a from 4 to 0, and the corpus from 4 escalations to 0.
   - **Tier L3 for Agent 2 is online** — `dev/tests/test_replay_agent2.py`, **41 tests**, no key, no network, 0.5s. It replays the committed recordings through the real `ClaudeAgent2` *and the real pipeline*, because the hash only means something if the requests are assembled the way the live run assembled them. Rewording one sentence of `AGENT2_SYSTEM` fails **40 of 41** (verified). It asserts the two things no mock can: that a real model's roles produce no leak, and that its echo cannot shorten Agent 1's list.
   - **`dev/evaluate.py --mode replay` reproduces the live run exactly** — same 3/7, same entities, same reported cost, hash checking armed across 40 multi-turn calls. That is the wire-form fix proven against real responses rather than against test doubles.
-  - **What the second live run left:** 4 divergences across 8 documents, all of them `expected_tool_calls` or case 5's missing escalation. No leak, no over-redaction, no role error, no unexpected entity. See "The two open questions" above.
+  - **What the runs left:** at best 5 of 7 cases, with every remaining divergence being `expected_tool_calls` or case 5's missing escalation. No leak, no over-redaction, no role error, no unexpected entity, on any run. See "The two open questions" above.
+
+- **Two more defects, found by taking case 5 seriously instead of blaming its document** (2026-07-29). `pytest`: **750 passed** (was 747). The first read of case 5 here was that its document had stopped withholding KATIA's age — reached by counting the word "minor" five times without reading that four of those are the Court discussing *whether she is one*. The document was fine. Underneath the wrong diagnosis were two real problems:
+  - **`search_in_document` answered per occurrence, not per paragraph.** Mentions cluster — a party is named three times in the sentence describing what they did — so the same paragraph came back three and four times running. On case 5, whose subject is named 20 times in a 6,400-character order, the tool returned **15,167 characters**: more than twice the document, with the two paragraphs the case turns on buried among copies of their neighbours. It now returns one entry per distinct **containing paragraph** with a mention count and the positions (**6,390 characters, 9 paragraphs**, both decisive paragraphs standing alone). Keying on `surrounding_paragraph`'s ±600 window instead only got it to 14 entries — two mentions in one paragraph produce two different windows, so deduplicating windows removes almost nothing. The window is right for the opening context and wrong for a search result.
+  - **Prompt p1.2 — a question the court expressly left open stays open**, naming the formulas ("declines to make a finding", "reserves ruling") and saying why: the framing of a welfare hearing is its premise, not a finding of fact.
+  - **Neither moved case 5, and the reason is worth more than the fix would have been.** The agent now cites the reservation in its own justification and overrides it — *"treated throughout as a minor subject to the court's protective jurisdiction, despite the court's explicit reservation on the question of her age"* — which is a defensible reading and the safe one, since `minor` is above the boundary either way. The case asks for an unresolvable **role**; what the court reserved is an **age**, and the key's own `role_dependent: false` records that the role lands must-anonymize whichever way it goes. See question 2 above.
+  - **Also settled: the corpus is reproducible where it matters.** Three consecutive runs, three different tool-call profiles, and identical `final_document`, substitutes and roles in every case. `temperature: 0` is holding the decisions and not the path.
 
 - **Phase 6 (code) — `ClaudeAgent2`, the system prompt, and the mode switch made real** (2026-07-29). `pytest`: **672 passed** (was 647), `dev/evaluate.py --cases all --mode mock` still 7/7. **Zero API calls** — every line below was built and verified against `ScriptedClient`. The phase's *exit criterion* (cases 1–5 green in live mode) has not been run; see the banner above.
   - **`AGENT2_SYSTEM` is the phase's real artifact**, and it was written to P5's lesson: say *why* a rule exists, because a1.1 fixed a leak by explaining that short forms are the bulk of the mentions, not by adding a constraint. So the prompt says what each field is *for* — the grammar fields are what a substitute name is built from, `detected_roles` is a list because ranking roles is code's job, low confidence routes to a clerk instead of failing.

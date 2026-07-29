@@ -1,27 +1,44 @@
 {
-  "request_hash": "e67bcc649f74704afe35dd70a6b8075c4d36034f39cd84c0a5573c5c70f8f81d",
+  "request_hash": "3b87dea904e86ebc841849fef3b4d3eac07ae714b161269c2a473bbe68a6671a",
   "response": {
     "container": null,
     "content": [
       {
         "citations": [],
-        "text": "I'll analyze this entity step by step.\n\nFrom the surrounding text, I can see that:\n1. DOROTHY MAE PRESTON is identified as having \"testified at trial\"\n2. She testified \"regarding the condition of the leased premises at the time she vacated\"\n3. The case is HELEN BRENNAN v. OAKRIDGE PROPERTY MANAGEMENT (a civil case)\n4. She is referred to as \"the witness\" and \"Ms. Preston\" (female honorific)\n\nThe paragraph clearly establishes her role as a witness who testified at trial. Let me verify there are no other roles by checking the registry first.",
+        "text": "Now I'll emit the classification:",
         "type": "text"
       },
       {
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_0169m3EBt2R2sbiTNXcgc7S9",
+        "id": "toolu_bdrk_018gdQJC5rHq8C2RGyQiduMh",
         "input": {
-          "name": "DOROTHY MAE PRESTON"
+          "confidence": "high",
+          "detected_roles": [
+            "witness"
+          ],
+          "entity": "DOROTHY MAE PRESTON",
+          "gender": "female",
+          "justification": "The document states \"DOROTHY MAE PRESTON testified at trial regarding the condition of the leased premises,\" establishing her role as a witness who gave testimony at trial.",
+          "structure": {
+            "first_names": 2,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": "Ms.",
+          "variants": [
+            "DOROTHY PRESTON",
+            "Ms. Preston",
+            "Preston"
+          ]
         },
-        "name": "lookup_registry",
+        "name": "emit_classification",
         "type": "tool_use"
       }
     ],
     "context_management": null,
-    "id": "gen-1785333650-1eeffcGyBQLHEJNVj0Zd",
+    "id": "gen-1785337894-zMR6S2XK6KHSu8VfY6zV",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -36,16 +53,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.003759,
+      "cost": 0.004716,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.00099,
-        "upstream_inference_cost": 0.003759,
-        "upstream_inference_prompt_cost": 0.002769
+        "upstream_inference_completions_cost": 0.001285,
+        "upstream_inference_cost": 0.004716,
+        "upstream_inference_prompt_cost": 0.003431
       },
       "inference_geo": null,
-      "input_tokens": 2769,
+      "input_tokens": 3431,
       "is_byok": false,
-      "output_tokens": 198,
+      "output_tokens": 257,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

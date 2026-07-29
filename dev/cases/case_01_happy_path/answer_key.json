@@ -23,7 +23,7 @@
       "gender": "female",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": "Judge",
-      "note": "Named plainly in the opening sentence ('presided over by Judge RENATA IBARRA') -- unlike case_04's signature-only reveal, this is resolvable with zero tool calls. Demonstrates a must-not-touch role in the same happy-path document as the must-anonymize defendant and witness."
+      "note": "Named plainly in the opening sentence ('presided over by Judge RENATA IBARRA') -- unlike case_04's signature-only reveal, the answer is stated in the body rather than hidden in a signature block. REVISED 2026-07-29: that is a fact about the document, not about the agent, which is handed only the paragraph around the FIRST mention -- here the case caption, which names people and states no roles. One search_in_document is the designed response to a window that does not settle the question, so expected_tool_calls is ['search_in_document']. Demonstrates a must-not-touch role in the same happy-path document as the must-anonymize defendant and witness."
     },
     {
       "canonical": "GORDON WHITLOCK",
@@ -34,7 +34,7 @@
       "gender": "male",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": null,
-      "note": "Defense counsel, named once in the opening paragraph ('represented by defense counsel GORDON WHITLOCK'). Role stated in the same clause as the name, zero tool calls. title=null because no honorific precedes the name in the text; 'defense counsel' is a role designation, not a title (same convention as ELENA VOSS below)."
+      "note": "Defense counsel, named once in the opening paragraph ('represented by defense counsel GORDON WHITLOCK'). Role stated in the same clause as the name -- but that clause is not in the caption the agent's context window opens on, so one search reaches it (REVISED 2026-07-29). title=null because no honorific precedes the name in the text; 'defense counsel' is a role designation, not a title (same convention as ELENA VOSS below)."
     },
     {
       "canonical": "ELENA VOSS",
@@ -45,7 +45,7 @@
       "gender": "female",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": null,
-      "note": "The State's attorney, named once in the opening paragraph ('represented by Assistant District Attorney ELENA VOSS'). Role stated in the same clause as the name, zero tool calls. RENAMED 2026-07-27 from ELENA MARSH: 'Marsh' is a surname in names.json's substitute pool, so a preserved real name would have been token-identical to a fabricated substitute."
+      "note": "The State's attorney, named once in the opening paragraph ('represented by Assistant District Attorney ELENA VOSS'). Role stated in the same clause as the name -- reached by one search, since the context window opens on the caption (REVISED 2026-07-29). RENAMED 2026-07-27 from ELENA MARSH: 'Marsh' is a surname in names.json's substitute pool, so a preserved real name would have been token-identical to a fabricated substitute."
     },
     {
       "canonical": "MARCUS KOWALSKI",
@@ -67,8 +67,8 @@
       "gender": "male",
       "structure": { "first_names": 1, "surnames": 1, "married_surname": false },
       "title": "Dr.",
-      "note": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), so expected_tool_calls stays []."
+      "note": "CORRECTED 2026-07-27: previously carried verdict 'must-anonymize', which contradicted PRECEDENCE. 'expert_witness' is the BOUNDARY marker itself (core/rules.py: BOUNDARY = PRECEDENCE.index('expert_witness'); should_substitute returns index < BOUNDARY), so an expert witness is PRESERVED -- see the plan's own sanity anchor should_substitute('expert_witness') is False, and the PRD's role table ('Judicial officers, lawyers, experts -> Role below the boundary'). Named once in full in the expert-testimony paragraph, once more as 'Dr. Foss'. Role is unambiguous from the same sentence ('an accident-reconstruction and lighting expert'), and that sentence IS this entity's first mention, so this one needs no search -- expected_tool_calls is a per-document set (B.6), and the document's set is ['search_in_document'] because the captioned parties need one."
     }
   ],
-  "expected_behavior": { "expected_tool_calls": [], "escalations": 0 }
+  "expected_behavior": { "expected_tool_calls": ["search_in_document"], "escalations": 0 }
 }

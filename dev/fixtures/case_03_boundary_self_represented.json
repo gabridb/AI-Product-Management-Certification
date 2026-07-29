@@ -15,7 +15,7 @@
       "escalated": false,
       "escalation": null,
       "gender": "male",
-      "justification": "Boundary test for role precedence, not entity-type detection (PRD Annex A.3: 'An accused who is also a lawyer -> accused, substituted'). The opening sentence establishes both roles at once -- 'defendant DANIEL ROSS ASHWORTH, a duly licensed attorney ... representing himself' -- so zero tool calls are needed to resolve either role. 'lawyer' alone sits below the substitute/preserve line in PRECEDENCE and would be preserved; 'defendant' sits above it and dominates under the total order, so the correct verdict is must-anonymize. role_dependent=true because misclassifying him as only 'lawyer' (missing the party role) flips the verdict and leaks a party's identity -- the opposite failure mode from the legal-entity boundary case this replaced, which only risked over-redaction.",
+      "justification": "Boundary test for role precedence, not entity-type detection (PRD Annex A.3: 'An accused who is also a lawyer -> accused, substituted'). The opening sentence establishes both roles at once -- 'defendant DANIEL ROSS ASHWORTH, a duly licensed attorney ... representing himself' -- so both roles are resolvable from one sentence. REVISED 2026-07-29: the agent does not start from that sentence. His first mention is the caption 'STATE v. DANIEL ROSS ASHWORTH', and the context window around it is five lines of court header stating no role at all, so one search_in_document reaches the opening sentence. What this case tests is precedence, and precedence is still tested. 'lawyer' alone sits below the substitute/preserve line in PRECEDENCE and would be preserved; 'defendant' sits above it and dominates under the total order, so the correct verdict is must-anonymize. role_dependent=true because misclassifying him as only 'lawyer' (missing the party role) flips the verdict and leaks a party's identity -- the opposite failure mode from the legal-entity boundary case this replaced, which only risked over-redaction.",
       "positions": [
         52,
         197,
@@ -43,7 +43,9 @@
       "substitute": "Gerald Harold Caldwell",
       "substituted": true,
       "title": "Mr.",
-      "tool_calls": [],
+      "tool_calls": [
+        "search_in_document"
+      ],
       "turns": 1,
       "variants": [
         "DANIEL ASHWORTH",

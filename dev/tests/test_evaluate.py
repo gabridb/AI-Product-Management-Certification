@@ -200,13 +200,34 @@ def test_an_escalation_count_mismatch_is_reported(runs):
 
 
 def test_an_unexpected_tool_call_is_reported(runs):
-    """`expected_tool_calls: []` means no tool call is allowed (P0, pinned
-    semantics) — case 3's whole point is that precedence resolves it with none."""
+    """The set is exact in both directions: a tool the key does not list is a
+    divergence, and `expected_tool_calls: []` still means none is allowed (P0, pinned
+    semantics).
+
+    Case 3 used to be the `[]` case here. It expects one `search_in_document` since
+    2026-07-29 — not because the checker softened, but because the agent is handed the
+    paragraph around a captioned party's first mention, which is the court header and
+    states no role. So the tampering is now a *second*, unlisted tool rather than a
+    first one.
+    """
+
+    def call_another_tool(artifact):
+        artifact["entities"][0]["tool_calls"] = ["search_in_document", "lookup_registry"]
+
+    divergences = grade(tampered(runs["case_03_boundary_self_represented"], call_another_tool))
+
+    assert any("tool call" in d for d in divergences), divergences
+
+
+def test_a_case_that_forbids_tools_still_fails_on_one(runs):
+    """The `[]` semantics kept under test, on a case that still declares it: case 5's
+    role turns on a fact the document withholds, and no number of searches finds what
+    was never written."""
 
     def call_a_tool(artifact):
         artifact["entities"][0]["tool_calls"] = ["search_in_document"]
 
-    divergences = grade(tampered(runs["case_03_boundary_self_represented"], call_a_tool))
+    divergences = grade(tampered(runs["case_05_escalation"], call_a_tool))
 
     assert any("tool call" in d for d in divergences), divergences
 

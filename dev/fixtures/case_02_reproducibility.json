@@ -30,7 +30,9 @@
       "substitute": "Donald Kenneth Whitmore",
       "substituted": true,
       "title": "Mr.",
-      "tool_calls": [],
+      "tool_calls": [
+        "search_in_document"
+      ],
       "turns": 1,
       "variants": [
         "PAUL GUALTIERI",

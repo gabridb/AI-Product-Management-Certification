@@ -1,0 +1,72 @@
+{
+  "request_hash": "5c65e19c389f9378a3dd462f09d2da46783d662bf5eebdfe66dd4da5f2cf514b",
+  "response": {
+    "container": null,
+    "content": [
+      {
+        "citations": [],
+        "text": "I'll analyze this entity based on the surrounding text provided.\n\nFrom the paragraph, I can clearly see that:\n\n1. **Role**: ADRIAN FOSS is identified as \"an accident-reconstruction and lighting expert\" who \"testified\" for the defense. This makes him an expert witness.\n\n2. **Gender**: The text uses \"he\" (\"his review of the dashboard footage\"), indicating male gender.\n\n3. **Structure**: The name is \"ADRIAN FOSS\" - one first name and one surname.\n\n4. **Title**: The document refers to him as \"Dr. Foss\", so the title is \"Dr.\"\n\n5. **Variants**: \"Dr. Foss\" is provided as an alternate surface form.\n\n6. **Confidence**: High - the document explicitly identifies his role as an expert witness who testified, and provides clear gender markers.",
+        "type": "text"
+      },
+      {
+        "caller": {
+          "type": "direct"
+        },
+        "id": "toolu_bdrk_018Jx9bQTCno4kVgiR7jtacb",
+        "input": {
+          "confidence": "high",
+          "detected_roles": [
+            "expert_witness"
+          ],
+          "entity": "ADRIAN FOSS",
+          "gender": "male",
+          "justification": "The defense called ADRIAN FOSS, identified as \"an accident-reconstruction and lighting expert, who testified,\" and the text uses the pronoun \"his,\" establishing him as a male expert witness.",
+          "structure": {
+            "first_names": 1,
+            "married_surname": false,
+            "surnames": 1
+          },
+          "title": "Dr.",
+          "variants": [
+            "Dr. Foss"
+          ]
+        },
+        "name": "emit_classification",
+        "type": "tool_use"
+      }
+    ],
+    "context_management": null,
+    "id": "gen-1785337814-hmFC0m3p9tWE5eS8qp6c",
+    "model": "anthropic/claude-haiku-4.5",
+    "provider": "Amazon Bedrock",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cost": 0.005339,
+      "cost_details": {
+        "upstream_inference_completions_cost": 0.002165,
+        "upstream_inference_cost": 0.005339,
+        "upstream_inference_prompt_cost": 0.003174
+      },
+      "inference_geo": null,
+      "input_tokens": 3174,
+      "is_byok": false,
+      "output_tokens": 433,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": null,
+      "speed": "standard"
+    }
+  }
+}
