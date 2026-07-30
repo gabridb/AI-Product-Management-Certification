@@ -35,7 +35,8 @@ BOILERPLATE_WORDS = {
     "BACKGROUND", "FINDINGS", "FACT", "DISCUSSION", "CONCLUSION",
     "CONCLUSIONS", "LAW", "TESTIMONY", "EVIDENCE", "DAMAGES",
     "DENIED", "GRANTED", "PART", "WELFARE", "CHILD", "SHELTER", "CARE",
-    "HEARING",
+    "HEARING", "CERTIFICATE", "SERVICE", "NOTICE", "RIGHT", "APPEAL",
+    "DISTRIBUTION",
 }
 
 # Honorific-led *title-case* mentions. The pre-2026-07-27 keys missed

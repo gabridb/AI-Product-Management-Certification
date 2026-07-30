@@ -12,7 +12,7 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01AkoP2xi2xCZkc5MSDW584j",
+        "id": "toolu_bdrk_01YBtUDEgGwTKRmDeKBUM4L8",
         "input": {
           "name": "MARCUS KOWALSKI"
         },
@@ -21,7 +21,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785348520-BxUka859ODd6DxanhONf",
+    "id": "gen-1785404101-7wDMgPKNBk3IM8ViJD60",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",

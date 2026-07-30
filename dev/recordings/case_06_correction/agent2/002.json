@@ -12,7 +12,7 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01J6VZtFbM9toFL8zDFie3N6",
+        "id": "toolu_bdrk_01QfgvkDBnEEioysLzAP7nex",
         "input": {
           "name": "OAKRIDGE PROPERTY MANAGEMENT"
         },
@@ -21,7 +21,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785348599-2BwIbrjkpxlyv8QEo3gM",
+    "id": "gen-1785404187-dz4P4fbuSA4KjgPFfTSn",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",

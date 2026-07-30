@@ -1,5 +1,5 @@
 {
-  "request_hash": "843913f49d64d0341e24e5780345dcbd4dfbd36c83e6553732cdca2cd158707e",
+  "request_hash": "fae232b64d25db259e99b0b369b5c03e0060e0c640fe2b7b85cd25d7375138e8",
   "response": {
     "container": null,
     "content": [
@@ -7,7 +7,7 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01AaZ8ZqpedxNSSifKznRtJm",
+        "id": "toolu_bdrk_012BtJ1JaXrDrGmeNVgMaNqo",
         "input": {
           "entities": [
             {
@@ -19,15 +19,12 @@
             {
               "canonical_name": "BLUE RIDGE MUTUAL INSURANCE CO.",
               "variants": [
-                "the defendant",
-                "Blue Ridge Mutual Insurance Co."
+                "the defendant"
               ]
             },
             {
               "canonical_name": "DEVON MALACHI STRAND",
-              "variants": [
-                "Presiding, Department 6"
-              ]
+              "variants": []
             }
           ]
         },
@@ -36,7 +33,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785348632-nsEvN4yDD4ELGTs6QaVF",
+    "id": "gen-1785404221-d3xYT5Y5qNuYxa0pZc9o",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -51,16 +48,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.003301,
+      "cost": 0.00351,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.00072,
-        "upstream_inference_cost": 0.003301,
-        "upstream_inference_prompt_cost": 0.002581
+        "upstream_inference_completions_cost": 0.000635,
+        "upstream_inference_cost": 0.00351,
+        "upstream_inference_prompt_cost": 0.002875
       },
       "inference_geo": null,
-      "input_tokens": 2581,
+      "input_tokens": 2875,
       "is_byok": false,
-      "output_tokens": 144,
+      "output_tokens": 127,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

@@ -7,7 +7,7 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01GyUDdUjjb5HA9HcM6Xy9v5",
+        "id": "toolu_bdrk_01HnZdSa1ezKxKHi4Bm2nwz2",
         "input": {
           "entities": [
             {
@@ -36,7 +36,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785348550-FhjDkNdEgCLJ7XxoKLhB",
+    "id": "gen-1785404135-BfPJzDquKKXAKpUjUx7s",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",

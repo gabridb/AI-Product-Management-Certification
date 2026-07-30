@@ -1,5 +1,5 @@
 {
-  "request_hash": "7cee2e4fb0e0e60ddab28ec5f039c7daa4d1a98a0c5b4b14ab2ff2af2425f469",
+  "request_hash": "2c1747616de59ce76c384aef6162e2d12bff9acf1c57a789c2bc30cc1f10630e",
   "response": {
     "container": null,
     "content": [
@@ -7,9 +7,13 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01NR8GGqbnT1hz4G3PaF5qny",
+        "id": "toolu_bdrk_01FuKBCjpAW9d5BgNSZhKnXn",
         "input": {
           "entities": [
+            {
+              "canonical_name": "ROSALIND OYELARAN",
+              "variants": []
+            },
             {
               "canonical_name": "PELLETIER BAKERY LLC",
               "variants": [
@@ -23,12 +27,6 @@
                 "Northgate Holdings LLC",
                 "the defendant"
               ]
-            },
-            {
-              "canonical_name": "ROSALIND OYELARAN",
-              "variants": [
-                "ROSALIND OYELARAN"
-              ]
             }
           ]
         },
@@ -37,7 +35,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785348613-f9Dr4Ich6y1Pw8IzCOGy",
+    "id": "gen-1785404200-J8LsWtJLmrV9jqvo93X2",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -52,16 +50,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.003389,
+      "cost": 0.003645,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.00076,
-        "upstream_inference_cost": 0.003389,
-        "upstream_inference_prompt_cost": 0.002629
+        "upstream_inference_completions_cost": 0.000715,
+        "upstream_inference_cost": 0.003645,
+        "upstream_inference_prompt_cost": 0.00293
       },
       "inference_geo": null,
-      "input_tokens": 2629,
+      "input_tokens": 2930,
       "is_byok": false,
-      "output_tokens": 152,
+      "output_tokens": 143,
       "output_tokens_details": {
         "thinking_tokens": 0
       },

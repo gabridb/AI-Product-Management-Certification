@@ -1,5 +1,5 @@
 {
-  "request_hash": "149c404b8c9d1e8110f2737e9a4af6cc035ea500ace06398736e92dffc09df0e",
+  "request_hash": "0880b9125a89b6116e8e81e161b8245f7cd398f2070612d9e16986c7492c2fdc",
   "response": {
     "container": null,
     "content": [
@@ -12,7 +12,7 @@
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01CHYioEvtQKwYbK2wYAu9BY",
+        "id": "toolu_bdrk_01Kc1ugParwfDKq6TvQyEfn4",
         "input": {
           "confidence": "high",
           "detected_roles": [
@@ -37,7 +37,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785348501-DqoIJfiBE8diRTNSRx0I",
+    "id": "gen-1785404081-74IN6UH4YUOO0mvfoeow",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",

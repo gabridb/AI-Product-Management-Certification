@@ -1,18 +1,18 @@
 {
-  "request_hash": "e2d77b70ded7d6bb8a35d571eb02aab93341d0870dadbdd00f9cf850f18e71e9",
+  "request_hash": "67c25a4702b0cb758bfab32fb670c6713a8e2324569c649d7295ffcf68425f95",
   "response": {
     "container": null,
     "content": [
       {
         "citations": [],
-        "text": "Perfect. The search confirms that NADIA WEXFORD is referred to as \"the plaintiff\" and uses the pronoun \"she\" (implied through \"her\" in \"her single-family residence\"). The document clearly establishes her role and gender.\n\nNow I can classify this entity:",
+        "text": "Perfect. The search reveals that the document states \"NADIA WEXFORD, the plaintiff, owns a single-family residence\" and uses the pronoun \"she\" is implied through \"the insured\" and the context. More importantly, the document explicitly identifies her as \"the plaintiff.\"\n\nNow I can classify:\n\n- **Role**: `plaintiff` (explicitly stated in the document as \"the plaintiff\")\n- **Gender**: `female` (the name Nadia is female, and the document refers to her as owning property and being the insured party)\n- **Structure**: The name is \"NADIA WEXFORD\" - 1 first name, 1 surname, no married surname marker\n- **Title**: `null` (no title is used with the name)\n- **Variants**: None reported\n- **Confidence**: `high` (the document explicitly identifies her as the plaintiff in the case caption and body)",
         "type": "text"
       },
       {
         "caller": {
           "type": "direct"
         },
-        "id": "toolu_bdrk_01V8hWMTWG4CjhheN6yQhnxc",
+        "id": "toolu_bdrk_01Kh1mtWvuJ2iUQf1v5XhGWF",
         "input": {
           "confidence": "high",
           "detected_roles": [
@@ -20,7 +20,7 @@
           ],
           "entity": "NADIA WEXFORD",
           "gender": "female",
-          "justification": "The case caption shows \"NADIA WEXFORD v. BLUE RIDGE MUTUAL INSURANCE CO.\" and the body text identifies her as \"the plaintiff\" who \"owns a single-family residence\" and discovered damage to her property, establishing her as the party who brought this civil action.",
+          "justification": "The case caption lists \"NADIA WEXFORD v. BLUE RIDGE MUTUAL INSURANCE CO.\" with NADIA WEXFORD as the first party, and the document explicitly refers to \"NADIA WEXFORD, the plaintiff\" in the background section, establishing her role as the plaintiff in this civil action.",
           "structure": {
             "first_names": 1,
             "married_surname": false,
@@ -34,7 +34,7 @@
       }
     ],
     "context_management": null,
-    "id": "gen-1785348638-pnnN3Gq60G1a7MvHEvRy",
+    "id": "gen-1785404228-NcprXKmSWvSfyFmlBnId",
     "model": "anthropic/claude-haiku-4.5",
     "provider": "Amazon Bedrock",
     "role": "assistant",
@@ -49,16 +49,16 @@
       },
       "cache_creation_input_tokens": 0,
       "cache_read_input_tokens": 0,
-      "cost": 0.005387,
+      "cost": 0.006176,
       "cost_details": {
-        "upstream_inference_completions_cost": 0.00162,
-        "upstream_inference_cost": 0.005387,
-        "upstream_inference_prompt_cost": 0.003767
+        "upstream_inference_completions_cost": 0.002375,
+        "upstream_inference_cost": 0.006176,
+        "upstream_inference_prompt_cost": 0.003801
       },
       "inference_geo": null,
-      "input_tokens": 3767,
+      "input_tokens": 3801,
       "is_byok": false,
-      "output_tokens": 324,
+      "output_tokens": 475,
       "output_tokens_details": {
         "thinking_tokens": 0
       },
