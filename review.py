@@ -222,16 +222,15 @@ def run_corpus(
     `MODEL_ITERATE` default — see `_resolve_model` for why only `live` can use it.
     """
 
-    from ai.agent import agents_for_mode, agent2_prompt_version, build_client
+    from ai.agent import agents_for_mode, agent2_prompt_version, build_client_for
 
+    resolved_model = _resolve_model(mode, model) if mode in ("live", "replay") else None
     if mode == "live" and client is None:
-        client = build_client()
-    resolved_model = None
+        client = build_client_for(resolved_model)
     if mode in ("live", "replay"):
         from core.learning import load_patterns
 
         patterns = load_patterns() if patterns is None else patterns
-        resolved_model = _resolve_model(mode, model)
         meta.setdefault("model", resolved_model)
         meta.setdefault("prompt_version", agent2_prompt_version(patterns))
 
@@ -654,9 +653,9 @@ class LiveReviewService(RealReviewService):
         never opened would not have needed anyway."""
 
         if self._client is None:
-            from ai.agent import build_client
+            from ai.agent import build_client_for
 
-            self._client = build_client()
+            self._client = build_client_for(self._model)
         return self._client
 
     def _generator(self):

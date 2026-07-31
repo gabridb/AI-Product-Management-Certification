@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Anonymizer{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo-mark.svg">
 <script src="/static/htmx.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
@@ -56,7 +57,7 @@
     z-index: 5;
   }
   .nav-bar .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 18px; }
-  .nav-bar .brand .dot { width: 22px; height: 22px; border-radius: 6px; background: var(--primary); }
+  .nav-bar .brand img { width: 28px; height: 28px; border-radius: 6px; display: block; }
   .nav-bar nav { display: flex; gap: 20px; font-size: 14px; font-weight: 600; }
   .nav-bar nav a { text-decoration: none; color: var(--mute); }
   .nav-bar nav a.active { color: var(--ink); }
@@ -165,7 +166,7 @@
 </head>
 <body>
   <header class="nav-bar">
-    <div class="brand"><span class="dot"></span><span>Anonymizer</span></div>
+    <div class="brand"><img src="/static/logo-mark.svg" alt="Anonymizer logo"><span>Anonymizer</span></div>
     <nav>
       <a href="/" class="{% block nav_queue %}{% endblock %}">Queue</a>
       <a href="/metrics" class="{% block nav_metrics %}{% endblock %}">Metrics</a>

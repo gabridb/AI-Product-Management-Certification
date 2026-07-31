@@ -4,9 +4,9 @@
   "_note": "B.11 marks this [CONFIRM — do not invent numbers]. These are not invented. The provider is OpenRouter's Anthropic-compatible endpoint (Gabriel, 2026-07-29), so the keys are OpenRouter's model IDs — namespaced and dotted (`anthropic/claude-haiku-4.5`), not the first-party `claude-haiku-4-5`, which does not resolve there. The rates were read from OpenRouter's own public catalogue (GET https://openrouter.ai/api/v1/models) on the `as_of` date, and are identical to Anthropic's published list prices for the same two models — OpenRouter takes its margin on credit purchase, not as a per-token markup. Gabriel confirms and flips the flags. Nothing spends a token until P5's first live run; from there this is what dev/runs.csv's cost column is built on. Add a row before pointing a run at any other model: core/pipeline and ai/agent refuse to price a model that is not listed rather than defaulting it to zero.",
   "_provider": "openrouter",
   "_pins_note": "The two pins are §2's MODEL_ITERATE and MODEL_EVAL. Keep them. §2 sends `temperature: 0` on every call for case 2's byte-identical reproducibility, and these are among the last models that still accept the parameter: Opus 4.7/4.8/5 and Fable 5 removed it (they answer 400), and Sonnet 5 rejects a non-default value. Moving either pin to a newer model would break case 2 by construction — so the pins being 'a generation behind' is the requirement, not a debt. This closes the second half of the 2026-07-28 open question.",
-  "_non_anthropic_note": "The four google/* and qwen/* rows below are NOT callable today. `ai/agent.build_client()` only speaks to OpenRouter's Anthropic-compatible endpoint (Messages API wire format); these models sit behind OpenRouter's general chat-completions API, a different wire format `ai/agent.py` does not implement. Rows are recorded here as priced-but-unwired reference only — do not point MODEL_ITERATE/MODEL_EVAL at them, and do not treat their presence here as the model being usable. Prices were read from OpenRouter's public catalogue (GET https://openrouter.ai/api/v1/models) on the `non_anthropic_as_of` date below, per-token rates converted to per-million-token here. Still `_draft`/unsigned like the rest of this file — Gabriel confirms before anything spends a token on them.",
+  "_non_anthropic_note": "Non-anthropic rows sit behind OpenRouter's general, OpenAI-compatible chat-completions API — a different wire format than `build_client()`'s Anthropic-compatible endpoint (Messages API, pass-through for anthropic/* only). `ai/agent.OpenRouterChatClient` implements that translation at the client boundary (2026-07-31); `build_client_for(model)` dispatches to it for any non-`anthropic/*` model. `MODEL_ITERATE`/`MODEL_EVAL` are unaffected — this only widens what `--model` will accept. Prices read from OpenRouter's public catalogue on `non_anthropic_as_of`, per-token converted to per-million-token.\n\n**Full history, 2026-07-31, Gabriel's request to make every row callable — 'can it be called' and 'is it good enough to actually pass the eval' turned out to be very different questions.** qwen/qwen3.7-flash and qwen/qwen3.7-plus were tried first: both refuse with 400 'tool_choice does not support required or object in thinking mode' — Alibaba's provider rejects a forced tool call while its default reasoning mode is on, and Agent 1/the pattern generator both require exactly that. OpenRouter's `reasoning: {enabled: false}` fixes it for qwen but breaks google/gemini-3.5-flash-lite outright ('Reasoning is mandatory for this endpoint and cannot be disabled') — not a safe blanket toggle, not built. Both qwen rows dropped rather than kept as dead weight.\n\nSix more candidates were live-tested through the *actual* graded eval (`dev/evaluate.py --cases all --mode live`), not just a single connectivity call, because that is what surfaced the real picture: meta-llama/llama-3.1-8b-instruct ran clean but scored 0/7 PASS, 15% autonomous resolution — too weak a model for structured multi-entity extraction. qwen/qwen-2.5-7b-instruct (the older, non-'thinking' Qwen generation — no tool_choice conflict) also ran clean but produced 10 leaks — real names surviving into the published document — which is disqualifying for an anonymization tool regardless of connectivity. mistralai/mistral-nemo and mistralai/mistral-small-3.2-24b-instruct both hit persistent 429s from their OpenRouter-routed free-capacity providers (Io Net, Venice) across repeated attempts. google/gemma-3-12b-it dropped its connection mid-run. openai/gpt-oss-20b and google/gemini-3.6-flash both intermittently answer without calling the forced tool at all on a real case document, despite a smoke test on a short synthetic one succeeding for both — not reliable enough to trust for a real run. None of the seven kept as rows; recorded here so a future session does not re-spend on the same dead ends.\n\n**Only google/gemini-3.5-flash-lite came out of this proven, not just callable**: 5/7 cases PASS, 0 leaks, 86% autonomous resolution, $0.046 for the full 8-document corpus (`dev/evaluate.py --cases all --mode live --model google/gemini-3.5-flash-lite`, 2026-07-31) — both case_07 misses are the judge-detection trap that the accepted Sonnet run also fails pre-learning-cycle (PROGRESS.md), not a weaker-model artifact.\n\n**Two more, cheaper than gemini-3.5-flash-lite, tried the same day and also rejected** (Gabriel asked what's cheaper): google/gemini-2.5-flash-lite ($0.10/$0.40) intermittently ignores the forced tool call on a real document — the same failure class as gemini-3.6-flash and gpt-oss-20b above, despite being the very same Gemini family as the one row that does work. openai/gpt-4o-mini ($0.15/$0.60) connects and calls tools reliably but scored 1/7 PASS with **3 leaks** — real names surviving into the published document. Everything tried cheaper than gemini-3.5-flash-lite has failed on either forced-tool-call compliance or leaked a real name; that price point looks like a real capability floor for this task, not a coincidence of which models happened to get picked.",
   "as_of": "2026-07-29",
-  "non_anthropic_as_of": "2026-07-30",
+  "non_anthropic_as_of": "2026-07-31",
   "models": {
     "anthropic/claude-haiku-4.5": {
       "input_per_mtok": 1.0,
@@ -19,22 +19,20 @@
     "google/gemini-3.5-flash-lite": {
       "input_per_mtok": 0.30,
       "output_per_mtok": 2.50,
-      "_callable": false
+      "_verified_live": "2026-07-31",
+      "_eval_result": "5/7 PASS, 0 leaks, 86% autonomous resolution — see _non_anthropic_note"
     },
-    "google/gemini-3.6-flash": {
-      "input_per_mtok": 1.50,
-      "output_per_mtok": 7.50,
-      "_callable": false
+    "openai/gpt-4o-mini": {
+      "input_per_mtok": 0.15,
+      "output_per_mtok": 0.60,
+      "_verified_live": "2026-07-31",
+      "_eval_result": "1/7 PASS, 3 leaks — kept as a row deliberately, for the leak-rate demo — see _non_anthropic_note"
     },
-    "qwen/qwen3.7-flash": {
-      "input_per_mtok": 0.03,
-      "output_per_mtok": 0.13,
-      "_callable": false
-    },
-    "qwen/qwen3.7-plus": {
-      "input_per_mtok": 0.32,
-      "output_per_mtok": 1.28,
-      "_callable": false
+    "qwen/qwen-2.5-7b-instruct": {
+      "input_per_mtok": 0.10,
+      "output_per_mtok": 0.20,
+      "_verified_live": "2026-07-31",
+      "_eval_result": "0/7 PASS, 10 leaks — kept as a row deliberately, for the leak-rate demo — see _non_anthropic_note"
     }
   }
 }
