@@ -21,6 +21,18 @@
       "output_per_mtok": 2.50,
       "_verified_live": "2026-07-31",
       "_eval_result": "5/7 PASS, 0 leaks, 86% autonomous resolution — see _non_anthropic_note"
+    },
+    "openai/gpt-4o-mini": {
+      "input_per_mtok": 0.15,
+      "output_per_mtok": 0.60,
+      "_verified_live": "2026-07-31",
+      "_eval_result": "1/7 PASS, 3 leaks — kept as a row deliberately, for the leak-rate demo — see _non_anthropic_note"
+    },
+    "qwen/qwen-2.5-7b-instruct": {
+      "input_per_mtok": 0.10,
+      "output_per_mtok": 0.20,
+      "_verified_live": "2026-07-31",
+      "_eval_result": "0/7 PASS, 10 leaks — kept as a row deliberately, for the leak-rate demo — see _non_anthropic_note"
     }
   }
 }
