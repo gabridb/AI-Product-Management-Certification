@@ -423,8 +423,8 @@ def test_dev_states_lists_every_fixture(client):
 def test_metrics_page_renders_with_empty_runs_csv(client, tmp_path, monkeypatch):
     empty_csv = tmp_path / "runs.csv"
     empty_csv.write_text(
-        "commit,date,prompt_version,leak_role_dep,leak_rest,over_role_dep,over_rest,"
-        "autonomous_resolution,tokens_per_document\n",
+        "commit,date,prompt_version,model,leak_role_dep,leak_rest,over_role_dep,over_rest,"
+        "autonomous_resolution,tokens_per_document,cost_usd\n",
         encoding="utf-8",
     )
     monkeypatch.setattr(app_module, "RUNS_CSV", empty_csv)
@@ -437,21 +437,27 @@ def test_metrics_page_renders_with_empty_runs_csv(client, tmp_path, monkeypatch)
 def test_metrics_page_renders_svg_with_populated_runs_csv(client, tmp_path, monkeypatch):
     populated_csv = tmp_path / "runs.csv"
     fieldnames = [
-        "commit", "date", "prompt_version", "leak_role_dep", "leak_rest",
+        "commit", "date", "prompt_version", "model", "leak_role_dep", "leak_rest",
         "over_role_dep", "over_rest", "autonomous_resolution", "tokens_per_document",
+        "cost_usd",
     ]
     with populated_csv.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerow({
             "commit": "abc123", "date": "2026-07-19", "prompt_version": "p1.0+fs0",
+            "model": "anthropic/claude-haiku-4.5",
             "leak_role_dep": "0.0", "leak_rest": "0.0", "over_role_dep": "0.0",
             "over_rest": "0.0", "autonomous_resolution": "0.8", "tokens_per_document": "1200",
+            "cost_usd": "0.42",
         })
     monkeypatch.setattr(app_module, "RUNS_CSV", populated_csv)
     response = client.get("/metrics")
     assert response.status_code == 200
-    assert "<svg" in response.get_data(as_text=True)
+    body = response.get_data(as_text=True)
+    assert "<svg" in body
+    assert "$0.42" in body
+    assert "anthropic/claude-haiku-4.5" in body
 
 
 @pytest.mark.ui

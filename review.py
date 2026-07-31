@@ -916,7 +916,7 @@ def _entity_spans(state: dict) -> list[dict]:
 # which three the P1 chart shows): the two role-dependent rate metrics the CI gate
 # (§T.7) watches, plus autonomous_resolution — all three already 0..1 ratios, so they
 # share one axis without needing tokens_per_document's separate scale.
-METRICS_CURVES = ["leak_role_dep", "over_role_dep", "autonomous_resolution"]
+METRICS_CURVES = ["leak_role_dep", "over_role_dep"]
 _SVG_WIDTH, _SVG_HEIGHT, _SVG_PAD = 600, 160, 20
 
 

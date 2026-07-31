@@ -481,27 +481,43 @@ def aggregate_metrics(runs: list[CaseRun]) -> dict:
 # --- Full mode: dev/runs.csv, dev/baseline.json gate (P8) -----------------------------
 
 RUNS_CSV_FIELDS = [
-    "commit", "date", "prompt_version", "leak_role_dep", "leak_rest",
+    "commit", "date", "prompt_version", "model", "leak_role_dep", "leak_rest",
     "over_role_dep", "over_rest", "autonomous_resolution", "tokens_per_document",
+    "cost_usd",
 ]
 
 
 def write_runs_csv_row(
-    metrics: dict, *, prompt_version: str, runs_csv: Path = RUNS_CSV
+    metrics: dict, *, prompt_version: str, model: str, runs_csv: Path = RUNS_CSV,
+    cost_usd: float = 0.0,
 ) -> None:
     """B.12: one row per full invocation, appended — never rewritten, so the file is
-    the time series the P1 metrics SVG (`review.metrics_series`) renders."""
+    the time series the P1 metrics SVG (`review.metrics_series`) renders.
+
+    `model` has no default, same as `prompt_version`: which model produced a row is
+    as load-bearing as which prompt did, and a caller (the CLI's `main`) always has a
+    real answer for it — `review._resolve_model`'s result for live, `args.mode` (e.g.
+    "mock") for a run that made no real calls at all.
+
+    `cost_usd` is the run's total spend (`CostTrace.total_cost_usd()`), passed in
+    rather than derived here: `aggregate_metrics` only sees each document's B.7
+    artifact, which carries token counts but not $ (that needs the price table plus
+    the input/output split `CostTrace` already tracked while the run happened).
+    Defaults to 0.0 for a mock/fixture run, which genuinely costs nothing.
+    """
 
     row = {
         "commit": current_commit(),
         "date": datetime.now(timezone.utc).date().isoformat(),
         "prompt_version": prompt_version,
+        "model": model,
         "leak_role_dep": metrics["leak_role_dep"]["rate"],
         "leak_rest": metrics["leak_rest"]["rate"],
         "over_role_dep": metrics["over_role_dep"]["rate"],
         "over_rest": metrics["over_rest"]["rate"],
         "autonomous_resolution": metrics["autonomous_resolution"],
         "tokens_per_document": metrics["tokens_per_document"],
+        "cost_usd": cost_usd,
     }
     write_header = not runs_csv.exists()
     runs_csv.parent.mkdir(parents=True, exist_ok=True)
@@ -773,6 +789,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         or args.mode  # mock/fixture runs carry no real prompt_version — record the mode instead
     )
+    model_used = (
+        next(
+            (run.artifact.get("model") for run in flat_runs if run.artifact.get("model")),
+            None,
+        )
+        or args.mode  # mock runs carry no real model — record the mode instead, same as prompt_version
+    )
 
     print()
     print(f"Full mode | {repeats} run(s) x {len(all_runs[0])} document(s) | {metrics['n_entities']} entities")
@@ -790,7 +813,10 @@ def main(argv: list[str] | None = None) -> int:
         for entity, tokens in sorted(cost.tokens_by_entity().items()):
             print(f"  {entity}: {tokens} tokens (${cost.cost_by_entity().get(entity, 0.0):.5f})")
 
-    write_runs_csv_row(metrics, prompt_version=prompt_version, runs_csv=Path(args.runs_csv))
+    write_runs_csv_row(
+        metrics, prompt_version=prompt_version, model=model_used, runs_csv=Path(args.runs_csv),
+        cost_usd=cost.total_cost_usd(),
+    )
 
     if not args.gate:
         return 0 if basic_ok else 1

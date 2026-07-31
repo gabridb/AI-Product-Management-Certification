@@ -17,32 +17,36 @@
     {% if "over_role_dep" in chart.series %}
     <polyline points="{{ chart.series['over_role_dep'] }}" fill="none" stroke="var(--warning-deep)" stroke-width="2"></polyline>
     {% endif %}
-    {% if "autonomous_resolution" in chart.series %}
-    <polyline points="{{ chart.series['autonomous_resolution'] }}" fill="none" stroke="var(--positive-deep)" stroke-width="2"></polyline>
-    {% endif %}
   </svg>
   <table class="metrics-legend">
-    <tr><td><span style="color:var(--negative)">■</span> leak rate (role-dependent)</td>
-        <td><span style="color:var(--warning-deep)">■</span> over-redaction rate (role-dependent)</td>
-        <td><span style="color:var(--positive-deep)">■</span> autonomous resolution</td></tr>
+    <tr><td><span style="color:var(--negative)">■</span> leak rate</td>
+        <td><span style="color:var(--warning-deep)">■</span> over-redaction rate</td></tr>
   </table>
 
-  <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:13px">
+  <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:13px;table-layout:fixed">
+    <colgroup>
+      <col style="width:11%"><col style="width:9%"><col style="width:11%"><col style="width:23%">
+      <col style="width:9%"><col style="width:9%"><col style="width:14%"><col style="width:14%">
+    </colgroup>
     <thead>
       <tr style="text-align:left;color:var(--mute);text-transform:uppercase;font-size:11px">
-        <th style="padding:6px 12px">Commit</th><th>Date</th><th>Prompt</th>
-        <th>Leak (role-dep)</th><th>Leak (rest)</th>
-        <th>Over (role-dep)</th><th>Over (rest)</th>
-        <th>Autonomous</th><th>Tokens/doc</th>
+        <th style="padding:6px 12px">Commit</th><th style="padding:6px 12px">Date</th>
+        <th style="padding:6px 12px">Prompt</th><th style="padding:6px 12px">Model</th>
+        <th style="padding:6px 12px">Leak</th><th style="padding:6px 12px">Over</th>
+        <th style="padding:6px 12px">Tokens/doc</th><th style="padding:6px 12px">Cost</th>
       </tr>
     </thead>
     <tbody>
       {% for row in rows %}
       <tr style="border-top:1px solid var(--canvas-soft)">
-        <td style="padding:6px 12px">{{ row.commit }}</td><td>{{ row.date }}</td><td>{{ row.prompt_version }}</td>
-        <td>{{ row.leak_role_dep }}</td><td>{{ row.leak_rest }}</td>
-        <td>{{ row.over_role_dep }}</td><td>{{ row.over_rest }}</td>
-        <td>{{ row.autonomous_resolution }}</td><td>{{ row.tokens_per_document }}</td>
+        <td style="padding:6px 12px">{{ row.commit }}</td>
+        <td style="padding:6px 12px">{{ row.date }}</td>
+        <td style="padding:6px 12px">{{ row.prompt_version }}</td>
+        <td style="padding:6px 12px;overflow-wrap:anywhere">{{ row.model }}</td>
+        <td style="padding:6px 12px">{{ "%.2f"|format(row.leak_role_dep|float) }}</td>
+        <td style="padding:6px 12px">{{ "%.2f"|format(row.over_role_dep|float) }}</td>
+        <td style="padding:6px 12px">{{ "%.2f"|format(row.tokens_per_document|float) }}</td>
+        <td style="padding:6px 12px">${{ "%.2f"|format(row.cost_usd|float) }}</td>
       </tr>
       {% endfor %}
     </tbody>

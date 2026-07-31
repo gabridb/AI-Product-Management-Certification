@@ -203,13 +203,16 @@ def test_format_rate():
 def test_write_runs_csv_row_appends_one_row_matching_the_header(tmp_path):
     runs_csv = tmp_path / "runs.csv"
     header = (
-        "commit,date,prompt_version,leak_role_dep,leak_rest,over_role_dep,over_rest,"
-        "autonomous_resolution,tokens_per_document\n"
+        "commit,date,prompt_version,model,leak_role_dep,leak_rest,over_role_dep,over_rest,"
+        "autonomous_resolution,tokens_per_document,cost_usd\n"
     )
     runs_csv.write_text(header, encoding="utf-8", newline="")
 
     metrics = aggregate_metrics([])  # all zero, shape is what's under test
-    write_runs_csv_row(metrics, prompt_version="p1.0+fs0", runs_csv=runs_csv)
+    write_runs_csv_row(
+        metrics, prompt_version="p1.0+fs0", model="anthropic/claude-sonnet-4.6",
+        runs_csv=runs_csv, cost_usd=1.787,
+    )
 
     with runs_csv.open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
@@ -218,13 +221,28 @@ def test_write_runs_csv_row_appends_one_row_matching_the_header(tmp_path):
     row = rows[0]
     assert set(row.keys()) == set(header.strip().split(","))
     assert row["prompt_version"] == "p1.0+fs0"
+    assert row["model"] == "anthropic/claude-sonnet-4.6"
     assert row["leak_role_dep"] == "0.0"
+    assert row["cost_usd"] == "1.787"
+
+
+def test_write_runs_csv_row_defaults_cost_to_zero(tmp_path):
+    """A mock/fixture run makes no real calls and genuinely costs nothing — the
+    caller should not have to invent a number to pass in."""
+
+    runs_csv = tmp_path / "runs.csv"
+    metrics = aggregate_metrics([])
+    write_runs_csv_row(metrics, prompt_version="mock", model="mock", runs_csv=runs_csv)
+
+    with runs_csv.open(newline="", encoding="utf-8") as f:
+        row = next(csv.DictReader(f))
+    assert row["cost_usd"] == "0.0"
 
 
 def test_write_runs_csv_row_writes_the_header_when_the_file_does_not_exist(tmp_path):
     runs_csv = tmp_path / "runs.csv"
     metrics = aggregate_metrics([])
-    write_runs_csv_row(metrics, prompt_version="p1.0+fs0", runs_csv=runs_csv)
+    write_runs_csv_row(metrics, prompt_version="p1.0+fs0", model="mock", runs_csv=runs_csv)
 
     with runs_csv.open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
