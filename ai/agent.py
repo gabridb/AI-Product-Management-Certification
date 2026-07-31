@@ -365,7 +365,7 @@ def build_client(api_key: str | None = None, base_url: str = OPENROUTER_BASE_URL
 # `build_client`, above, only reaches OpenRouter's *Anthropic-compatible* endpoint,
 # which speaks the Messages API wire format but exists only as a pass-through for
 # `anthropic/*` models (see dev/prices.json's `_non_anthropic_note`). The
-# google/*, qwen/* rows in that file sit behind OpenRouter's other endpoint —
+# non-anthropic rows in that file sit behind OpenRouter's other endpoint —
 # its general, OpenAI-compatible chat-completions API — a different wire format
 # entirely: `tools` nests under `function`/`parameters` instead of a bare
 # `name`/`input_schema`, tool calls come back as `choices[0].message.tool_calls`
