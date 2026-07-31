@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "flask",
     "anthropic",
+    "httpx",
 ]
 
 [project.optional-dependencies]

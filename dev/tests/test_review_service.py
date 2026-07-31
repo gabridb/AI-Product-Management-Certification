@@ -666,3 +666,25 @@ def test_resolve_model_replay_ignores_the_request():
 
     assert review._resolve_model("replay", "anthropic/claude-sonnet-4.6") == MODEL_ITERATE
     assert review._resolve_model("replay", None) == MODEL_ITERATE
+
+
+@pytest.mark.unit
+def test_run_corpus_builds_its_client_through_build_client_for(tmp_path, monkeypatch):
+    """`run_corpus` must resolve the model *before* building a client (2026-07-31,
+    the OpenRouter chat-completions follow-up) — otherwise a non-`anthropic/*`
+    `--model` would still get the Anthropic SDK client `build_client()` returns.
+    Isolated the same way `_resolve_model`'s own tests are: an empty `cases_dir`
+    (a real, empty tmp directory — `load_corpus` only needs `iterdir()` to succeed)
+    means `run_corpus` builds its client and returns without a live call in sight."""
+
+    import ai.agent as agent_module
+
+    calls = []
+
+    def fake_build_client_for(model, api_key=None):
+        calls.append(model)
+        return object()
+
+    monkeypatch.setattr(agent_module, "build_client_for", fake_build_client_for)
+    review.run_corpus(tmp_path, mode="live", model="qwen/qwen3.7-flash")
+    assert calls == ["qwen/qwen3.7-flash"]

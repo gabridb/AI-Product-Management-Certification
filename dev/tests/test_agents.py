@@ -336,3 +336,22 @@ def test_no_mode_can_quietly_return_a_mock_where_a_model_was_asked_for():
 def test_agents_for_mode_rejects_an_unknown_mode():
     with pytest.raises(ValueError):
         agents_for_mode("turbo")
+
+
+@pytest.mark.unit
+def test_agents_for_mode_builds_the_right_client_for_the_requested_model(monkeypatch):
+    """`agents_for_mode` never picks a client itself — `build_client_for(model)` does,
+    so a non-`anthropic/*` model gets `OpenRouterChatClient` instead of the Anthropic
+    SDK client without this function needing to know the difference (2026-07-31)."""
+
+    import ai.agent as agent_module
+
+    calls = []
+
+    def fake_build_client_for(model, api_key=None):
+        calls.append(model)
+        return object()
+
+    monkeypatch.setattr(agent_module, "build_client_for", fake_build_client_for)
+    agents_for_mode("live", model="qwen/qwen3.7-flash")
+    assert calls == ["qwen/qwen3.7-flash"]

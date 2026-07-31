@@ -102,6 +102,30 @@ def test_construction_does_not_require_a_key_or_touch_the_network(tmp_path, tmp_
     )
 
 
+@pytest.mark.unit
+def test_client_instance_builds_through_build_client_for(tmp_path, tmp_learning, monkeypatch):
+    """The client is only built (and only on first use — see this method's own
+    docstring) through `build_client_for(self._model)`, so a service constructed
+    for a non-`anthropic/*` model gets `OpenRouterChatClient` rather than always
+    reaching for the Anthropic SDK (2026-07-31)."""
+
+    import ai.agent as agent_module
+
+    calls = []
+
+    def fake_build_client_for(model, api_key=None):
+        calls.append(model)
+        return object()
+
+    monkeypatch.setattr(agent_module, "build_client_for", fake_build_client_for)
+    service = review.LiveReviewService(
+        cases_dir=tmp_path / "cases", state_dir=tmp_path / "state", learning_path=tmp_learning,
+        model="qwen/qwen3.7-flash",
+    )
+    service._client_instance()
+    assert calls == ["qwen/qwen3.7-flash"]
+
+
 # --- One document, computed once and persisted before the caller sees it -------------
 
 
