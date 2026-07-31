@@ -157,3 +157,18 @@ def test_cost_trace_of_an_empty_run_is_zero_not_an_error():
     assert costs.total_tokens() == 0
     assert costs.total_cost_usd() == 0.0
     assert costs.tokens_by_entity() == {}
+
+
+@pytest.mark.unit
+def test_cost_trace_dollar_totals_by_agent_and_entity():
+    """P8's cost table needs $ per agent/entity, not just tokens — `cost_usd` is
+    already computed and stored per event, so this is a sum, the same shape as
+    `tokens_by_agent`/`tokens_by_entity`."""
+
+    costs = CostTrace()
+    costs.append(agent="agent1", entity=None, input_tokens=1200, output_tokens=300, cost_usd=0.004)
+    costs.append(agent="agent2", entity="KATIA", input_tokens=800, output_tokens=150, cost_usd=0.003)
+    costs.append(agent="agent2", entity="KATIA", input_tokens=400, output_tokens=90, cost_usd=0.002)
+
+    assert costs.cost_by_agent() == {"agent1": pytest.approx(0.004), "agent2": pytest.approx(0.005)}
+    assert costs.cost_by_entity() == {"KATIA": pytest.approx(0.005)}

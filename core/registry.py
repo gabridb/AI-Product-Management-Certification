@@ -164,6 +164,20 @@ class CostTrace(Trace):
             )
         return totals
 
+    def cost_by_agent(self) -> dict[str, float]:
+        totals: dict[str, float] = {}
+        for event in self._events:
+            totals[event["agent"]] = totals.get(event["agent"], 0.0) + event["cost_usd"]
+        return totals
+
+    def cost_by_entity(self) -> dict[str, float]:
+        totals: dict[str, float] = {}
+        for event in self._events:
+            if event["entity"] is None:
+                continue
+            totals[event["entity"]] = totals.get(event["entity"], 0.0) + event["cost_usd"]
+        return totals
+
 
 # Module-level instances the pipeline (P3) and the cost wrapper (P4.3) append to.
 TRACE = Trace()

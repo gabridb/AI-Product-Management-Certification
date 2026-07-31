@@ -631,3 +631,37 @@ def test_render_document_html_escapes_plain_text():
     html = review.render_document_html(state)
     assert "&lt;b&gt;" in html
     assert "&amp;" in html
+
+
+# --- P8: which model a corpus run actually uses --------------------------------------
+#
+# `dev/evaluate.py --model` (P8) needs `run_corpus` to grade with `MODEL_EVAL` instead
+# of P5/P6's `MODEL_ITERATE` default — but only in `live` mode. `replay` must stay
+# pinned no matter what is asked for: `model` is part of the request body, and the
+# committed recordings were made against `MODEL_ITERATE`, so `ReplayClient`'s hash
+# check would fail on a request built with a different one. Isolated at
+# `_resolve_model` rather than proved through a full scripted corpus run — a live
+# `run_corpus` call processes all 8 documents, and scripting that just to check which
+# string ends up in one kwarg would be paying full price for a one-line property.
+
+
+@pytest.mark.unit
+def test_resolve_model_live_honors_an_explicit_request():
+    from ai.agent import MODEL_ITERATE
+
+    assert review._resolve_model("live", "anthropic/claude-sonnet-4.6") == (
+        "anthropic/claude-sonnet-4.6"
+    )
+    assert review._resolve_model("live", None) == MODEL_ITERATE
+
+
+@pytest.mark.unit
+def test_resolve_model_replay_ignores_the_request():
+    """Pinned regardless — a different model would build a request the committed
+    recordings never answered, and the whole point of a hash-checked replay is that
+    it cannot silently drift from what was actually recorded."""
+
+    from ai.agent import MODEL_ITERATE
+
+    assert review._resolve_model("replay", "anthropic/claude-sonnet-4.6") == MODEL_ITERATE
+    assert review._resolve_model("replay", None) == MODEL_ITERATE

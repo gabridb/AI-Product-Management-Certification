@@ -173,6 +173,24 @@ def load_corpus(cases_dir: Path = CASES_DIR) -> list[tuple[str, str, dict, str |
     return corpus
 
 
+def _resolve_model(mode: str, requested: str | None) -> str:
+    """Which model a corpus run actually uses (P8).
+
+    Only `live` can honor an override — `dev/evaluate.py --model` is what needs this,
+    to grade with `MODEL_EVAL` (Sonnet) instead of the P5/P6 default. `replay` stays
+    pinned to `MODEL_ITERATE` regardless of what is asked for: the committed
+    recordings were made against that model, `model` is part of the request body, and
+    `ReplayClient`'s hash check would simply fail on a request built with a different
+    one — so a caller cannot even accidentally replay under the wrong model.
+    """
+
+    from ai.agent import MODEL_ITERATE
+
+    if mode == "live" and requested:
+        return requested
+    return MODEL_ITERATE
+
+
 def run_corpus(
     cases_dir: Path = CASES_DIR,
     mode: str = "mock",
@@ -182,6 +200,7 @@ def run_corpus(
     cost_trace=None,
     recordings_dir: Path | None = None,
     record: bool = True,
+    model: str | None = None,
     **meta,
 ) -> dict[str, dict]:
     """Every case document through the real pipeline, on whichever agents `mode` selects.
@@ -198,17 +217,22 @@ def run_corpus(
     `Recorder`: the recordings are filed under the case they belong to (that is what
     tier L3 replays), and building a client per document would re-read `.env` eight
     times for nothing.
+
+    `model` is P8's addition, for grading with `MODEL_EVAL` instead of P5/P6's
+    `MODEL_ITERATE` default — see `_resolve_model` for why only `live` can use it.
     """
 
-    from ai.agent import MODEL_ITERATE, agents_for_mode, agent2_prompt_version, build_client
+    from ai.agent import agents_for_mode, agent2_prompt_version, build_client
 
     if mode == "live" and client is None:
         client = build_client()
+    resolved_model = None
     if mode in ("live", "replay"):
         from core.learning import load_patterns
 
         patterns = load_patterns() if patterns is None else patterns
-        meta.setdefault("model", MODEL_ITERATE)
+        resolved_model = _resolve_model(mode, model)
+        meta.setdefault("model", resolved_model)
         meta.setdefault("prompt_version", agent2_prompt_version(patterns))
 
     items = []
@@ -224,6 +248,7 @@ def run_corpus(
                 cost_trace=cost_trace,
                 recordings_dir=recordings_dir,
                 record=record,
+                model=resolved_model,
             )
         items.append((case_id, document, agent1, agent2))
     return process_corpus(items, mode=mode, **meta)

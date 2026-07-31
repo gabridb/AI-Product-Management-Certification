@@ -38,17 +38,19 @@ CLI: `python dev/evaluate.py --cases all --mode mock`
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from core.pipeline import new_run_id, write_artifact  # noqa: E402
-from core.registry import normalize  # noqa: E402
+from core.pipeline import current_commit, new_run_id, write_artifact  # noqa: E402
+from core.registry import CostTrace, normalize  # noqa: E402
 from core.replace import apply_replacements, entity_forms, find_entity_positions  # noqa: E402
 from core.rules import dominant_role  # noqa: E402
 from core.schemas import validate_results_artifact  # noqa: E402
@@ -56,6 +58,8 @@ from review import load_corpus  # noqa: E402
 
 CASES_DIR = REPO_ROOT / "dev" / "cases"
 RUNS_RAW_DIR = REPO_ROOT / "dev" / "runs_raw"
+RUNS_CSV = REPO_ROOT / "dev" / "runs.csv"
+BASELINE_PATH = REPO_ROOT / "dev" / "baseline.json"
 
 MASK = "\x00"
 
@@ -352,6 +356,185 @@ def grade_detailed(run: CaseRun) -> list[tuple[str, str]]:
     return divergences
 
 
+# --- Full mode: §T.6 aggregate metrics (P8) -------------------------------------------
+
+
+def entity_outcomes(run: CaseRun) -> list[dict]:
+    """One record per key entity this run's artifact accounts for: `role_dependent`
+    (from the answer key), which side of the boundary it belongs on, and whether it
+    leaked or was over-redacted.
+
+    A separate pass from `grade_detailed` on purpose, not a reuse of its output:
+    that function reports *messages* for a PASS/FAIL readout, including two distinct
+    "leak" divergences for the same entity (a surviving mention, and a short mention
+    count) — exactly right for a human reading a diff, and exactly wrong for §T.6's
+    aggregate rates, where each entity must contribute at most one boolean per run or
+    a single bad entity inflates the numerator twice.
+
+    Two exclusions, both matching `grade_detailed`'s existing exemptions: an escalated
+    must-anonymize entity is withheld by design and not published, so counting it as a
+    leak (or a non-leak) would grade the correct behavior — see case 5, `role_dependent`
+    or not, an escalation is not a verdict. A `not_detected` entity (in the key but
+    absent from the artifact) is also excluded — that is a coverage failure
+    `grade_detailed`'s check 2 already reports, not a leak/over-redaction outcome.
+    """
+
+    artifact = run.artifact
+    document = artifact.get("final_document") or ""
+    by_canonical = {entity["entity"]: entity for entity in artifact.get("entities", [])}
+
+    outcomes = []
+    for gold in run.key_entities:
+        entity = by_canonical.get(gold["canonical"])
+        if entity is None:
+            continue
+        role_dependent = bool(gold.get("role_dependent"))
+        forms = [gold["canonical"], *(gold.get("variants") or [])]
+
+        if gold["verdict"] == "must-anonymize":
+            if entity.get("escalated"):
+                continue
+            leaked = any(survives(document, form) for form in forms)
+            expected_mentions = len(find_entity_positions(run.document, forms))
+            actual_mentions = len(find_entity_positions(document, entity_forms(entity)))
+            leaked = leaked or actual_mentions != expected_mentions
+            outcomes.append(
+                {
+                    "role_dependent": role_dependent,
+                    "must_anonymize": True,
+                    "leaked": leaked,
+                    "over_redacted": False,
+                }
+            )
+        else:
+            over_redacted = bool(entity.get("substituted")) or any(
+                form not in document for form in forms
+            )
+            outcomes.append(
+                {
+                    "role_dependent": role_dependent,
+                    "must_anonymize": False,
+                    "leaked": False,
+                    "over_redacted": over_redacted,
+                }
+            )
+    return outcomes
+
+
+def _rate(numerator: int, denominator: int) -> dict:
+    """§T.6: always the raw numerator alongside the percentage — "1/51", not just
+    "2%", because with ~7 cases a bare percentage hides how little it takes to move."""
+
+    return {
+        "numerator": numerator,
+        "denominator": denominator,
+        "rate": numerator / denominator if denominator else 0.0,
+    }
+
+
+def format_rate(entry: dict) -> str:
+    """ASCII on purpose, matching `print_report`'s own separators: this prints to a
+    Windows console under cp1252 in the demo, where a middle dot renders as "?"."""
+
+    return f"{entry['numerator']}/{entry['denominator']} ({entry['rate']:.0%})"
+
+
+def aggregate_metrics(runs: list[CaseRun]) -> dict:
+    """§T.6's aggregate rates, over every case x every repeat handed in.
+
+    `runs` is expected to already span whatever the caller wants folded into one
+    number — full mode passes every repeat's `CaseRun`s at once, matching B.12's "one
+    row per full `dev/evaluate.py` invocation."
+    """
+
+    outcomes = [outcome for run in runs for outcome in entity_outcomes(run)]
+
+    def rate_for(*, must_anonymize: bool, role_dependent: bool, want_leak: bool) -> dict:
+        pool = [
+            o
+            for o in outcomes
+            if o["must_anonymize"] == must_anonymize and o["role_dependent"] == role_dependent
+        ]
+        key = "leaked" if want_leak else "over_redacted"
+        return _rate(sum(1 for o in pool if o[key]), len(pool))
+
+    total_entities = sum(len(run.artifact.get("entities", [])) for run in runs)
+    escalated = sum(
+        1 for run in runs for e in run.artifact.get("entities", []) if e.get("escalated")
+    )
+    tokens = [run.artifact.get("tokens", {}).get("total", 0) for run in runs]
+
+    return {
+        "leak_role_dep": rate_for(must_anonymize=True, role_dependent=True, want_leak=True),
+        "leak_rest": rate_for(must_anonymize=True, role_dependent=False, want_leak=True),
+        "over_role_dep": rate_for(must_anonymize=False, role_dependent=True, want_leak=False),
+        "over_rest": rate_for(must_anonymize=False, role_dependent=False, want_leak=False),
+        "autonomous_resolution": (
+            (total_entities - escalated) / total_entities if total_entities else 0.0
+        ),
+        "tokens_per_document": sum(tokens) / len(tokens) if tokens else 0.0,
+        "n_documents": len(runs),
+        "n_entities": total_entities,
+    }
+
+
+# --- Full mode: dev/runs.csv, dev/baseline.json gate (P8) -----------------------------
+
+RUNS_CSV_FIELDS = [
+    "commit", "date", "prompt_version", "leak_role_dep", "leak_rest",
+    "over_role_dep", "over_rest", "autonomous_resolution", "tokens_per_document",
+]
+
+
+def write_runs_csv_row(
+    metrics: dict, *, prompt_version: str, runs_csv: Path = RUNS_CSV
+) -> None:
+    """B.12: one row per full invocation, appended — never rewritten, so the file is
+    the time series the P1 metrics SVG (`review.metrics_series`) renders."""
+
+    row = {
+        "commit": current_commit(),
+        "date": datetime.now(timezone.utc).date().isoformat(),
+        "prompt_version": prompt_version,
+        "leak_role_dep": metrics["leak_role_dep"]["rate"],
+        "leak_rest": metrics["leak_rest"]["rate"],
+        "over_role_dep": metrics["over_role_dep"]["rate"],
+        "over_rest": metrics["over_rest"]["rate"],
+        "autonomous_resolution": metrics["autonomous_resolution"],
+        "tokens_per_document": metrics["tokens_per_document"],
+    }
+    write_header = not runs_csv.exists()
+    runs_csv.parent.mkdir(parents=True, exist_ok=True)
+    with runs_csv.open("a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=RUNS_CSV_FIELDS)
+        if write_header:
+            writer.writeheader()
+        writer.writerow(row)
+
+
+def load_baseline(path: Path = BASELINE_PATH) -> dict | None:
+    """`dev/baseline.json`: `{"role_dep_leak_rate": <float>}` (§T.7).
+
+    Returns `None` when unseeded — deliberately not a default value. Its semantics
+    are Appendix E item 3's `[CONFIRM]`, and the number itself is Gabriel's to accept:
+    "seed from the first accepted Sonnet run, ratchet down manually on improvements,
+    never auto-update." Inventing a starting number here would be exactly the thing
+    CLAUDE.md says not to do with a `[CONFIRM]` item.
+    """
+
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def gate_passes(metrics: dict, baseline: dict) -> bool:
+    """§T.7: fails only if the role-dependent leak rate *exceeds* the baseline — equal
+    is fine. Ratcheting the bar down is a manual, deliberate edit to the file, never
+    something a run does to itself."""
+
+    return metrics["leak_role_dep"]["rate"] <= baseline["role_dep_leak_rate"]
+
+
 # --- Running -------------------------------------------------------------------------
 
 
@@ -361,6 +544,7 @@ def build_runs(
     case_filter: list[str] | None = None,
     run_id: str | None = None,
     cost_trace=None,
+    model: str | None = None,
 ) -> list[CaseRun]:
     """Runs the pipeline over the selected cases and returns their graded inputs.
 
@@ -372,6 +556,10 @@ def build_runs(
     mode-agnostic because it reads artifacts, and the artifacts are produced by one
     orchestrator whichever agents are behind it. **`live` spends real tokens on every
     case**, including the ones `--cases` did not select, for the assigner reason above.
+
+    `model` (P8) only takes effect in `live` mode — `run_corpus`/`_resolve_model` pin
+    `replay` to `MODEL_ITERATE` no matter what is passed, since the committed
+    recordings were made against that model.
     """
 
     if mode not in ("mock", "replay", "live"):
@@ -380,7 +568,11 @@ def build_runs(
     from review import run_corpus
 
     artifacts = run_corpus(
-        cases_dir, mode=mode, run_id=run_id or new_run_id(mode), cost_trace=cost_trace
+        cases_dir,
+        mode=mode,
+        run_id=run_id or new_run_id(mode),
+        cost_trace=cost_trace,
+        model=model,
     )
     runs = []
     for case_id, document, answer_key, tag in load_corpus(cases_dir):
@@ -479,6 +671,30 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", default="mock", choices=["mock", "replay", "live"])
     parser.add_argument("--out", default=str(RUNS_RAW_DIR), help="where artifacts are written")
     parser.add_argument("--no-write", action="store_true", help="grade without writing artifacts")
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="live mode only: override the model (e.g. anthropic/claude-sonnet-4.6, "
+        "ai.agent.MODEL_EVAL). Ignored for mock/replay — replay is pinned to the model "
+        "its recordings were made with (see review._resolve_model).",
+    )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="P8 full mode: --n repeats, §T.6 aggregate metrics, a dev/runs.csv row and "
+        "a cost table on top of the basic per-case PASS/FAIL readout",
+    )
+    parser.add_argument(
+        "--n", type=int, default=3, help="repeats per case in --full mode (§10's variance note)"
+    )
+    parser.add_argument(
+        "--gate",
+        action="store_true",
+        help="exit non-zero if the role-dependent leak rate exceeds dev/baseline.json "
+        "(§T.7; implies --full)",
+    )
+    parser.add_argument("--runs-csv", default=str(RUNS_CSV), help="where --full appends its row")
+    parser.add_argument("--baseline", default=str(BASELINE_PATH), help="the --gate baseline file")
     args = parser.parse_args(argv)
 
     selected = None
@@ -490,19 +706,30 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"unknown case id(s): {', '.join(unknown)}. Known: {sorted(known)}")
 
     from ai.agent import MissingCredentials
-    from core.registry import CostTrace
+
+    full = args.full or args.gate
+    out_dir = None if args.no_write else Path(args.out)
+    repeats = max(args.n, 1) if full else 1
 
     cost = CostTrace()
+    all_runs: list[list[CaseRun]] = []
+    basic_reports: list[dict] = []
     try:
-        runs = build_runs(mode=args.mode, case_filter=selected, cost_trace=cost)
+        for _ in range(repeats):
+            runs = build_runs(
+                mode=args.mode, case_filter=selected, cost_trace=cost, model=args.model
+            )
+            basic_reports.append(
+                evaluate(mode=args.mode, out_dir=out_dir, runs=runs)
+            )
+            all_runs.append(runs)
     except MissingCredentials as exc:
         # A named failure rather than a traceback: the only thing missing is a key, and
         # the message says where to put it.
         print(exc)
         return 2
 
-    report = evaluate(mode=args.mode, out_dir=None if args.no_write else Path(args.out), runs=runs)
-    print_report(report, runs)
+    print_report(basic_reports[-1], all_runs[-1])
     if cost.as_list():
         # Only a run that actually called a model has anything to report; a mock run
         # printing "$0.00000" would read as a measurement rather than as an absence.
@@ -512,7 +739,59 @@ def main(argv: list[str] | None = None) -> int:
             f"({', '.join(f'{agent} {n}' for agent, n in sorted(by_agent.items()))}) "
             f"| {len(cost.as_list())} call(s)"
         )
-    return 0 if all(report["cases"].values()) else 1
+
+    basic_ok = all(all(report["cases"].values()) for report in basic_reports)
+
+    if not full:
+        return 0 if basic_ok else 1
+
+    flat_runs = [run for repeat in all_runs for run in repeat]
+    metrics = aggregate_metrics(flat_runs)
+    prompt_version = (
+        next(
+            (run.artifact.get("prompt_version") for run in flat_runs if run.artifact.get("prompt_version")),
+            None,
+        )
+        or args.mode  # mock/fixture runs carry no real prompt_version — record the mode instead
+    )
+
+    print()
+    print(f"Full mode | {repeats} run(s) x {len(all_runs[0])} document(s) | {metrics['n_entities']} entities")
+    for key in ("leak_role_dep", "leak_rest", "over_role_dep", "over_rest"):
+        print(f"  {key:22} {format_rate(metrics[key])}")
+    print(f"  {'autonomous_resolution':22} {metrics['autonomous_resolution']:.0%}")
+    print(f"  {'tokens_per_document':22} {metrics['tokens_per_document']:.0f}")
+
+    if cost.as_list():
+        print()
+        print("cost by agent:")
+        for agent, tokens in sorted(cost.tokens_by_agent().items()):
+            print(f"  {agent}: {tokens} tokens (${cost.cost_by_agent().get(agent, 0.0):.5f})")
+        print("cost by entity:")
+        for entity, tokens in sorted(cost.tokens_by_entity().items()):
+            print(f"  {entity}: {tokens} tokens (${cost.cost_by_entity().get(entity, 0.0):.5f})")
+
+    write_runs_csv_row(metrics, prompt_version=prompt_version, runs_csv=Path(args.runs_csv))
+
+    if not args.gate:
+        return 0 if basic_ok else 1
+
+    baseline = load_baseline(Path(args.baseline))
+    if baseline is None:
+        print(
+            f"no {args.baseline} to gate against yet — seed it from an accepted Sonnet "
+            "run's role-dependent leak rate first (plan Appendix E item 3 — Gabriel's "
+            "call, never invented by a run)"
+        )
+        return 3
+    if not gate_passes(metrics, baseline):
+        print(
+            f"GATE FAIL: role-dependent leak rate {format_rate(metrics['leak_role_dep'])} "
+            f"exceeds dev/baseline.json's {baseline['role_dep_leak_rate']:.0%}"
+        )
+        return 1
+
+    return 0 if basic_ok else 1
 
 
 if __name__ == "__main__":
