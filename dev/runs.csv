@@ -1,1 +1,2 @@
 commit,date,prompt_version,leak_role_dep,leak_rest,over_role_dep,over_rest,autonomous_resolution,tokens_per_document
+6c9a7da,2026-07-31,p1.2+fs0,0.0,0.0,0.6666666666666666,0.0,0.9090909090909091,19781.583333333332

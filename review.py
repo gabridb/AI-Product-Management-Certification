@@ -251,7 +251,7 @@ def run_corpus(
                 model=resolved_model,
             )
         items.append((case_id, document, agent1, agent2))
-    return process_corpus(items, mode=mode, **meta)
+    return process_corpus(items, mode=mode, cost_trace=cost_trace, **meta)
 
 
 def run_mock_corpus(cases_dir: Path = CASES_DIR, **meta) -> dict[str, dict]:
@@ -698,6 +698,7 @@ class LiveReviewService(RealReviewService):
         return process(
             document, case_id=case_id, agent1=agent1, agent2=agent2, mode="live",
             model=self._model, prompt_version=agent2_prompt_version(patterns),
+            cost_trace=self._cost_trace,
         )
 
     def _seed(self, case_id: str) -> dict:

@@ -348,6 +348,89 @@ def test_process_registers_every_entity_and_traces_the_run():
     assert len(trace) >= len(artifact["entities"])
 
 
+# --- Tokens (B.7's `tokens` field) ---------------------------------------------------
+#
+# The field existed since P3 with a comment claiming it was "filled by call_with_cost
+# (B.11) from P4.3" — nothing ever did that. Every live artifact ever produced reported
+# zero tokens; `dev/evaluate.py`'s tokens_per_document metric (P8) exposed it the first
+# time it was pointed at a real live run. `process()` now snapshots a passed-in
+# `CostTrace` before and after its own agent calls, so only this document's own events
+# land in the artifact — the same trace instance is what `agents_for_mode` hands to
+# the real agents, so their `call_with_cost` events show up in it for real.
+
+
+class _CostingAgent1:
+    """Reports a fixed payload, and spends tokens doing it — the shape a real
+    `ClaudeAgent1` has, without needing a client."""
+
+    def __init__(self, payload: dict, cost_trace):
+        self._payload = payload
+        self._cost_trace = cost_trace
+
+    def report_names(self, document: str) -> dict:
+        self._cost_trace.append(
+            agent="agent1", entity=None, input_tokens=100, output_tokens=20, cost_usd=0.001
+        )
+        return self._payload
+
+
+class _CostingAgent2:
+    def __init__(self, results: dict, cost_trace):
+        self._results = results
+        self._cost_trace = cost_trace
+
+    def classify(self, entity, document, registry=None):
+        self._cost_trace.append(
+            agent="agent2", entity=entity.canonical,
+            input_tokens=200, output_tokens=50, cost_usd=0.002,
+        )
+        return self._results[entity.canonical]
+
+
+@pytest.mark.unit
+def test_process_populates_tokens_from_a_passed_in_cost_trace():
+    from core.registry import CostTrace
+
+    cost_trace = CostTrace()
+    # An event already in the trace before this document is processed — proves the
+    # snapshot isolates *this* document's own calls rather than reporting the trace's
+    # running total (which a corpus run shares across every document).
+    cost_trace.append(agent="agent1", entity=None, input_tokens=9999, output_tokens=9999, cost_usd=1.0)
+
+    payload = {"entities": [{"canonical_name": "JANE DOE", "variants": []}]}
+    results = {"JANE DOE": classification("JANE DOE", gender="female")}
+
+    artifact = process(
+        "JANE DOE was here.",
+        case_id="test_case",
+        agent1=_CostingAgent1(payload, cost_trace),
+        agent2=_CostingAgent2(results, cost_trace),
+        cost_trace=cost_trace,
+    )
+
+    assert artifact["tokens"] == {
+        "agent1": 120,
+        "agent2_by_entity": {"JANE DOE": 250},
+        "total": 370,
+    }
+
+
+@pytest.mark.unit
+def test_process_tokens_default_to_zero_without_a_cost_trace():
+    """The pre-existing, honest-by-omission default: no `cost_trace` means no claim
+    about tokens, not a guess. Deliberately not defaulted to the shared module-level
+    `core.registry.COST_TRACE` — this repo has hit exactly that class of test-pollution
+    bug five times before (PROGRESS.md), and a global here would make every test that
+    doesn't pass its own trace silently share one."""
+
+    key, document = load_case("case_01_happy_path")
+    agent1, agent2 = mock_agents(key)
+
+    artifact = process(document, case_id="case_01_happy_path", agent1=agent1, agent2=agent2)
+
+    assert artifact["tokens"] == {"agent1": 0, "agent2_by_entity": {}, "total": 0}
+
+
 # --- Escalation branches (B.5) ------------------------------------------------------
 
 

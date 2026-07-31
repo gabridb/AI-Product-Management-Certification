@@ -334,16 +334,27 @@ def process(
     registry: DocumentRegistry | None = None,
     trace: Trace | None = None,
     assigner: SubstituteAssigner | None = None,
+    cost_trace=None,
 ) -> dict:
     """One document, end to end, into a B.7 results artifact.
 
     `agent1`/`agent2` are duck-typed on purpose (`ai.agent.Agent1`/`Agent2` is what
     they will be in practice): `core/` never imports `ai/`, so the deterministic core
     stays runnable with stubs and with no agent package installed at all.
+
+    `cost_trace` (P8) is the same `CostTrace` instance the caller handed to
+    `agent1`/`agent2` when it built them — `call_with_cost` (B.11) appends to it as
+    they run, and a before/after snapshot here is what turns "the whole run's running
+    total" into "this document's own tokens" for the `tokens` field below. Left `None`
+    by default rather than falling back to `core.registry.COST_TRACE` on purpose: this
+    repo has hit the test-pollution class of bug five times already (PROGRESS.md) from
+    exactly this shape of shared module-level global, so a caller that wants real
+    numbers has to say so.
     """
 
     registry = registry if registry is not None else DocumentRegistry()
     trace = trace if trace is not None else Trace()
+    cost_start = len(cost_trace.as_list()) if cost_trace is not None else 0
 
     payload = agent1.report_names(document)
     entities = assemble_entities(payload, document)
@@ -377,6 +388,20 @@ def process(
             escalated=record["escalated"],
         )
 
+    tokens = {"agent1": 0, "agent2_by_entity": {}, "total": 0}
+    if cost_trace is not None:
+        # Only the events *this* call added — a corpus run shares one CostTrace across
+        # every document, so the trace's running total is not this document's own.
+        for event in cost_trace.as_list()[cost_start:]:
+            amount = event["input_tokens"] + event["output_tokens"]
+            if event["agent"] == "agent1":
+                tokens["agent1"] += amount
+            elif event["entity"]:
+                tokens["agent2_by_entity"][event["entity"]] = (
+                    tokens["agent2_by_entity"].get(event["entity"], 0) + amount
+                )
+        tokens["total"] = tokens["agent1"] + sum(tokens["agent2_by_entity"].values())
+
     artifact = {
         "run_id": run_id or new_run_id(mode),
         "case_id": case_id,
@@ -389,10 +414,9 @@ def process(
         "final_document": document,
         "entities": results,
         "escalations": [],
-        # Filled by `call_with_cost` (B.11) from P4.3; a mock run makes no calls, and
-        # zeros with an empty per-entity map say that more honestly than fabricated
-        # per-entity rows would.
-        "tokens": {"agent1": 0, "agent2_by_entity": {}, "total": 0},
+        # A mock run (no cost_trace) makes no real calls, and zeros with an empty
+        # per-entity map say that more honestly than fabricated per-entity rows would.
+        "tokens": tokens,
         "context_chars_per_call": [],
         "approved_by": None,
         "approved_at": None,

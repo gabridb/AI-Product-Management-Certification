@@ -545,6 +545,7 @@ def build_runs(
     run_id: str | None = None,
     cost_trace=None,
     model: str | None = None,
+    record: bool = False,
 ) -> list[CaseRun]:
     """Runs the pipeline over the selected cases and returns their graded inputs.
 
@@ -560,6 +561,14 @@ def build_runs(
     `model` (P8) only takes effect in `live` mode — `run_corpus`/`_resolve_model` pin
     `replay` to `MODEL_ITERATE` no matter what is passed, since the committed
     recordings were made against that model.
+
+    `record` (P8) defaults to `False`, deliberately overriding `run_corpus`'s own
+    `record=True` default: a grading run — especially `--full`'s repeated ones — must
+    not silently overwrite the committed tier-L3 replay fixtures under
+    `dev/recordings/<case_id>/` on every invocation. Found by actually running a live
+    `--full` pass and diffing `dev/recordings/` afterward — it had overwritten them.
+    Recording a new accepted baseline (as P5/P6 did) is a deliberate, explicit act
+    (`--record`), not something grading does as a side effect.
     """
 
     if mode not in ("mock", "replay", "live"):
@@ -573,6 +582,7 @@ def build_runs(
         run_id=run_id or new_run_id(mode),
         cost_trace=cost_trace,
         model=model,
+        record=record,
     )
     runs = []
     for case_id, document, answer_key, tag in load_corpus(cases_dir):
@@ -695,6 +705,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--runs-csv", default=str(RUNS_CSV), help="where --full appends its row")
     parser.add_argument("--baseline", default=str(BASELINE_PATH), help="the --gate baseline file")
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="live/replay mode: record every call into dev/recordings/<case_id>/, "
+        "overwriting the committed tier-L3 replay fixtures. Off by default — a grading "
+        "run (especially --full's repeated ones) must not silently clobber them. Pass "
+        "this only when deliberately recording a new accepted baseline (as P5/P6 did).",
+    )
     args = parser.parse_args(argv)
 
     selected = None
@@ -717,7 +735,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         for _ in range(repeats):
             runs = build_runs(
-                mode=args.mode, case_filter=selected, cost_trace=cost, model=args.model
+                mode=args.mode, case_filter=selected, cost_trace=cost,
+                model=args.model, record=args.record,
             )
             basic_reports.append(
                 evaluate(mode=args.mode, out_dir=out_dir, runs=runs)

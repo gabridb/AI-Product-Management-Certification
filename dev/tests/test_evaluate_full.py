@@ -20,6 +20,7 @@ import json
 import pytest
 
 from dev.evaluate import (
+    CASES_DIR,
     aggregate_metrics,
     build_runs,
     entity_outcomes,
@@ -331,3 +332,65 @@ def test_cli_full_mode_gate_fails_when_leak_rate_exceeds_baseline(tmp_path):
         ]
     )
     assert exit_code == 1
+
+
+# --- Recording safety ------------------------------------------------------------------
+#
+# A live `dev/evaluate.py` run used to record every call by default (`review.run_corpus`'s
+# own `record=True` default), straight into `dev/recordings/<case_id>/` — the committed
+# tier-L3 replay fixtures. Fine for a deliberate "this is our new accepted baseline" run
+# (how P5/P6 built the committed set); dangerous for `--full`'s repeated grading runs,
+# which would silently overwrite them on every invocation. Found by actually running a
+# live `--full` pass and diffing `dev/recordings/` afterward. `build_runs`/the CLI now
+# default to *not* recording; `--record` opts in explicitly.
+
+
+def test_build_runs_does_not_record_by_default(monkeypatch):
+    import review
+
+    captured = {}
+
+    def fake_run_corpus(*args, **kwargs):
+        captured.update(kwargs)
+        return {case_id: {} for case_id, *_ in review.load_corpus(CASES_DIR)}
+
+    monkeypatch.setattr(review, "run_corpus", fake_run_corpus)
+    build_runs(mode="mock")
+
+    assert captured.get("record") is not True
+
+
+def test_cli_record_flag_forwards_to_run_corpus(monkeypatch):
+    captured = {}
+    real_run_corpus = None
+
+    import review
+
+    def spy_run_corpus(*args, **kwargs):
+        captured.update(kwargs)
+        return real_run_corpus(*args, **kwargs)
+
+    real_run_corpus = review.run_corpus
+    monkeypatch.setattr(review, "run_corpus", spy_run_corpus)
+
+    main(["--cases", "all", "--mode", "mock", "--no-write", "--record"])
+
+    assert captured.get("record") is True
+
+
+def test_cli_without_record_flag_does_not_record(monkeypatch):
+    captured = {}
+    real_run_corpus = None
+
+    import review
+
+    def spy_run_corpus(*args, **kwargs):
+        captured.update(kwargs)
+        return real_run_corpus(*args, **kwargs)
+
+    real_run_corpus = review.run_corpus
+    monkeypatch.setattr(review, "run_corpus", spy_run_corpus)
+
+    main(["--cases", "all", "--mode", "mock", "--no-write"])
+
+    assert captured.get("record") is not True
