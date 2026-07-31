@@ -824,9 +824,15 @@ def present(state: dict, undoable: object = ()) -> dict:
     case_number = "—"
     if len(lines) > 1 and lines[1].strip():
         case_number = lines[1].strip().removeprefix("CASE NO. ").strip()
+    # The queue's Ruling column identifies the case by its real caption (e.g. "STATE
+    # v. MICHAEL ANTHONY REYES"), not the anonymized one — a clerk picking a case off
+    # the queue needs to recognize it, and `final_document` already has substitutes
+    # standing in for the parties' names by this point.
+    original_document = restore_original(document, state.get("entities") or [])
+    original_lines = original_document.split("\n")
     title = state.get("case_id", "")
-    if len(lines) > 3 and lines[3].strip():
-        title = lines[3].strip()
+    if len(original_lines) > 3 and original_lines[3].strip():
+        title = original_lines[3].strip()
 
     buckets: dict[str, list[dict]] = {"anonymized": [], "kept": [], "escalated": [], "pending": []}
     for index, entity in enumerate(state.get("entities", [])):

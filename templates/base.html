@@ -94,7 +94,10 @@
   .badge--high { background: var(--primary-pale); color: var(--positive-deep); }
   .badge--low { background: #fdf0c4; color: var(--warning-content); }
 
-  .chip { border-radius: 6px; padding: 1px 6px; font-weight: 600; }
+  /* The "Jump to →" links anchor to a chip's id (#entity-N-0) for native browser
+     scroll. Without this, the sticky .nav-bar (64px) covers the top of the viewport
+     and the target lands underneath it. */
+  .chip { border-radius: 6px; padding: 1px 6px; font-weight: 600; scroll-margin-top: 88px; }
   .chip--anonymized { background: var(--primary-pale); color: var(--ink-deep); }
   .chip--kept { background: transparent; color: var(--warning-content); border: 1px dashed var(--warning-deep); }
   .chip--escalated { background: transparent; border: 1px dashed; }

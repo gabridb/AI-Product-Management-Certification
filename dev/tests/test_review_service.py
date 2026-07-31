@@ -555,9 +555,10 @@ def test_present_parses_case_bar_fields(service):
     view = review.present(state)
     assert view["court"] == "IN THE SUPERIOR COURT OF THE STATE"
     assert view["case_number"] == "24-CV-01187"
-    assert view["title"] == "STATE v. " + substitute_of(
-        service, "case_01_happy_path", "MICHAEL ANTHONY REYES"
-    )
+    # The queue/case-bar caption is the real party name, not the substitute standing
+    # in for it in final_document — a clerk needs to recognize the case by its actual
+    # caption.
+    assert view["title"] == "STATE v. MICHAEL ANTHONY REYES"
     assert view["type_label"] == "Happy path"
     assert view["status_label"] == "To do"
 
