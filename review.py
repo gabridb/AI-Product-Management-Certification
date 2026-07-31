@@ -1,6 +1,6 @@
-"""B.13 ReviewService port (plan v1.7, Phases 1–3).
+"""B.13 ReviewService port (plan v1.7, Phases 1–7).
 
-Three implementations behind one contract, split the way the plan builds backwards —
+Four implementations behind one contract, split the way the plan builds backwards —
 each phase replaces one more mocked layer without the UI noticing:
 
 * `FixtureReviewService` — the **read** half. Loads the B.7-shaped JSON in
@@ -10,11 +10,22 @@ each phase replaces one more mocked layer without the UI noticing:
 * `RealReviewService` (P2.5) — the **mutation** half, for real. `correct_role` runs
   `dominant_role` -> `should_substitute` -> assign-or-release -> **replacement engine
   over the whole document**, so correcting one role flips every mention of that name
-  and touches nothing else. `undo` reverses one entity through the same path.
+  and touches nothing else. `undo` reverses one entity through the same path. From
+  P4.5 a role correction also feeds the learning cycle (B.9): the clerk's fix becomes
+  a depersonalized pattern, via an injected `PatternGenerator`.
 * `MockPipelineReviewService` (P3) — the **initial state**, for real. The un-reviewed
   state is produced by `core.pipeline.process` on the mock agents instead of read from
   a fixture; the fixtures become an *output* of that same code path rather than its
-  source. Selected by `service_for_mode`, which `app.py` calls at startup.
+  source.
+* `LiveReviewService` (P7) — the initial state, for *real* real: `core.pipeline.process`
+  on `ClaudeAgent1`/`ClaudeAgent2`, over a document from `dev/cases/` with no
+  answer_key.json anywhere in the path, and `ClaudePatternGenerator` behind
+  `correct_role`'s learning cycle. Computed once and persisted before the caller ever
+  sees it — real tokens are not free — and invalidated only when a *different*
+  document's correction has taught a pattern this one was classified without, never
+  when a clerk has already acted on this one.
+
+All four are selected by `service_for_mode`, which `app.py` calls at startup.
 
 Phase 1's view-level mutations are gone. They could change an entity's verdict but
 not the document, which meant resolving case 5's escalation left a minor's real name
@@ -47,8 +58,11 @@ STATE_DIR = REPO_ROOT / "dev" / "review_state"
 LEARNING_PATH = REPO_ROOT / "learning.json"
 # Part I's UI runs directly on dev/ by design (CLAUDE.md): on dev/fixtures/ in
 # fixture mode, and from P3 on dev/cases/ in mock mode, where the initial state is
-# computed by the real pipeline instead of read from a file. Neither path survives
-# into live mode, where the document arrives as an upload.
+# computed by the real pipeline instead of read from a file. From P7, live mode reads
+# the same dev/cases/ documents — never the answer_key.json beside them — through
+# ClaudeAgent1/ClaudeAgent2 instead of the mocks. A generic upload with no case_id at
+# all is not built (LiveReviewService.process names the gap); today's live path is
+# case_id-based, which is what the demo needs.
 CASES_DIR = REPO_ROOT / "dev" / "cases"
 
 ESCALATION_COLORS = {
@@ -108,6 +122,28 @@ def _find_entity(state: dict, canonical: str) -> dict:
         if entity.get("entity") == canonical:
             return entity
     raise EntityNotFound(canonical)
+
+
+def _case_document_files(cases_dir: Path, case_id: str) -> list[Path]:
+    """The source file(s) a case_id derives from, for a staleness check.
+
+    `[document.txt, answer_key.json]` for a single-document case, `[document_a.txt,
+    answer_key.json]` for one half of a tagged pair; `[]` for anything else — a
+    hand-authored `state_*` fixture, say, which has no case behind it at all. Shared
+    by `MockPipelineReviewService` and `LiveReviewService`: both derive their initial
+    state from `dev/cases/` rather than a fixture, and both need to know what to
+    watch for edits.
+    """
+
+    direct = Path(cases_dir) / case_id
+    if (direct / "document.txt").exists():
+        return [direct / "document.txt", direct / "answer_key.json"]
+    if case_id[-2:] in ("_a", "_b"):
+        parent = Path(cases_dir) / case_id[:-2]
+        document = parent / f"document_{case_id[-1]}.txt"
+        if document.exists():
+            return [document, parent / "answer_key.json"]
+    return []
 
 
 def load_corpus(cases_dir: Path = CASES_DIR) -> list[tuple[str, str, dict, str | None]]:
@@ -514,15 +550,7 @@ class MockPipelineReviewService(RealReviewService):
     def _case_files(self, case_id: str) -> list[Path]:
         """The source files a case's state is derived from, for the staleness rule."""
 
-        direct = self._cases_dir / case_id
-        if (direct / "document.txt").exists():
-            return [direct / "document.txt", direct / "answer_key.json"]
-        if case_id[-2:] in ("_a", "_b"):
-            parent = self._cases_dir / case_id[:-2]
-            document = parent / f"document_{case_id[-1]}.txt"
-            if document.exists():
-                return [document, parent / "answer_key.json"]
-        return []
+        return _case_document_files(self._cases_dir, case_id)
 
     def _seed(self, case_id: str) -> dict:
         corpus = self._corpus()
@@ -548,6 +576,168 @@ class MockPipelineReviewService(RealReviewService):
         )
 
 
+class LiveReviewService(RealReviewService):
+    """P7 — the UI-side live path: real `ClaudeAgent1`/`ClaudeAgent2` over a document,
+    with no answer key anywhere in it.
+
+    Unlike `MockPipelineReviewService`, this class never opens `answer_key.json` to
+    build the agents — only the document text. The key stays on disk for later grading
+    (`dev/evaluate.py`), exactly as the module docstring's "no answer key behind it"
+    puts it. Each document gets its **own** `SubstituteAssigner` (`core.pipeline.process`
+    with no shared one passed in), because a live upload has no fixed corpus to share a
+    map with — that is `process_corpus`'s job, not this one's.
+
+    A state is computed **once** — real tokens are not free — and persisted the moment
+    it is computed, inside `_seed`, so the artifact exists on disk before the caller
+    that triggered the run ever sees it. Every later `load()` of the same case reads
+    that file back, with one exception: a *different* document's correction can teach
+    Agent 2 a pattern this one was classified without, and `_read` below is what
+    notices and forces a fresh run — while a document a clerk has already acted on
+    (a correction, or a plain approval) is never reprocessed regardless, because
+    silently overriding a human's decision would be worse than serving a stale prompt
+    version ever could be.
+    """
+
+    def __init__(
+        self,
+        *args,
+        cases_dir: Path = CASES_DIR,
+        model: str | None = None,
+        client=None,
+        cost_trace=None,
+        recordings_dir: Path | None = None,
+        record: bool = False,
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+        self._cases_dir = Path(cases_dir)
+        self._client = client
+        self._cost_trace = cost_trace
+        self._recordings_dir = recordings_dir
+        # Off by default: dev/recordings/<case_id>/ is what the L3 replay suite
+        # replays, seeded from dev/evaluate.py's corpus runs. A clerk clicking through
+        # a live demo must not silently overwrite those files with a UI-driven
+        # exchange in a different order — recording here would be exactly that.
+        self._record = record
+        from ai.agent import MODEL_ITERATE
+
+        self._model = model or MODEL_ITERATE
+
+    def _client_instance(self):
+        """Built on first use, not at construction — so standing the service up (at
+        Flask startup, `app.py:create_app`) never requires a key that a case which is
+        never opened would not have needed anyway."""
+
+        if self._client is None:
+            from ai.agent import build_client
+
+            self._client = build_client()
+        return self._client
+
+    def _generator(self):
+        """Overrides `RealReviewService`'s stub default with the real one (P7),
+        built lazily for the same reason `_client_instance` is: no key is spent
+        standing up the service, only classifying and correcting for real."""
+
+        if self._pattern_generator is None:
+            from ai.agent import ClaudePatternGenerator
+
+            self._pattern_generator = ClaudePatternGenerator(
+                self._client_instance(), model=self._model, cost_trace=self._cost_trace,
+            )
+        return self._pattern_generator
+
+    def _case_document_path(self, case_id: str) -> Path:
+        files = _case_document_files(self._cases_dir, case_id)
+        if not files:
+            raise FileNotFoundError(f"no case document for case_id={case_id!r}")
+        return files[0]
+
+    def _run_pipeline(self, case_id: str) -> dict:
+        from ai.agent import agent2_prompt_version, agents_for_mode
+        from core.learning import load_patterns
+        from core.pipeline import process
+
+        document = self._case_document_path(case_id).read_text(encoding="utf-8")
+        patterns = load_patterns(self._learning_path)
+        agent1, agent2 = agents_for_mode(
+            "live",
+            client=self._client_instance(),
+            case_id=case_id,
+            patterns=patterns,
+            cost_trace=self._cost_trace,
+            recordings_dir=self._recordings_dir,
+            record=self._record,
+            model=self._model,
+        )
+        return process(
+            document, case_id=case_id, agent1=agent1, agent2=agent2, mode="live",
+            model=self._model, prompt_version=agent2_prompt_version(patterns),
+        )
+
+    def _seed(self, case_id: str) -> dict:
+        """The first-ever state for a case: run live and persisted immediately, not
+        read from the mock fixture `dev/fixtures/<case_id>.json` already ships (that
+        fixture is `MockAgent1`/`MockAgent2`'s output, not a real classification —
+        serving it here would show mock data under a `mode: "live"` banner). Falls
+        back to the base fixture lookup only for a case_id with no document behind
+        it at all — a hand-authored `state_*` fixture, which /dev/states still needs."""
+
+        try:
+            artifact = self._run_pipeline(case_id)
+        except FileNotFoundError:
+            return super()._seed(case_id)
+        self._write(case_id, artifact)
+        return artifact
+
+    def _read(self, case_id: str) -> dict:
+        """The base staleness rule, plus one more that only applies to a live case:
+        a state computed with fewer learned patterns than exist right now is stale
+        even though the document file itself never changed — a correction on a
+        *different* document just taught Agent 2 something this one was classified
+        without.
+
+        Never for a case a clerk has already touched, or approved: once a human has
+        acted, this class must not second-guess it by quietly re-running the model
+        and overwriting the decision — the learning cycle is supposed to help the
+        *next* document, not retroactively edit this one.
+        """
+
+        state = super()._read(case_id)
+        if state.get("mode") != "live":
+            return state
+        if state.get("status") == "approved" or any(
+            e.get("clerk_action") for e in state.get("entities") or []
+        ):
+            return state
+
+        from ai.agent import agent2_prompt_version
+        from core.learning import load_patterns
+
+        current_version = agent2_prompt_version(load_patterns(self._learning_path))
+        if state.get("prompt_version") == current_version:
+            return state
+        artifact = self._run_pipeline(case_id)
+        self._write(case_id, artifact)
+        return artifact
+
+    def _seed_mtime(self, case_id: str) -> float | None:
+        files = [p for p in _case_document_files(self._cases_dir, case_id) if p.exists()]
+        if files:
+            return max(p.stat().st_mtime for p in files)
+        return super()._seed_mtime(case_id)
+
+    def process(self, case_id: str | None, text: str | None) -> dict:
+        if case_id is not None:
+            return self._read(case_id)
+        raise NotImplementedError(
+            "uploading raw text with no case_id has no place to persist a state yet — "
+            "the demo drives this path by case_id, through dev/cases/. A generic "
+            "upload route is future work, tracked in PROGRESS.md, not part of P7's "
+            "exit criterion."
+        )
+
+
 SERVICES = {"fixture": RealReviewService, "mock": MockPipelineReviewService}
 
 
@@ -555,25 +745,24 @@ def service_for_mode(mode: str, **kwargs) -> ReviewService:
     """The startup switch on the UI side, mirroring `ai.agent.agents_for_mode`.
 
     `fixture` keeps Part I's behavior (initial state read from `dev/fixtures/`) and is
-    what the hand-authored UI-state catalog needs; `mock` generates it live.
+    what the hand-authored UI-state catalog needs; `mock` generates it live; `live`
+    (P7) runs the real agents, no answer key anywhere in the path.
     """
 
     if mode in SERVICES:
         return SERVICES[mode](**kwargs)
-    if mode in ("replay", "live"):
-        # The agents exist since P6 — what is missing is the *service*, and the gap is
-        # not the pipeline call (`run_corpus` already takes a mode) but everything the
-        # UI needs around a live run: an upload with no answer key behind it, a
-        # per-document assigner instead of the corpus one, and a review state that is
-        # written before the clerk has looked at it rather than recomputed on load.
-        # That lands with P7, whose exit criterion is the learning cycle *through the
-        # UI*. Until then `dev/evaluate.py --mode live` is how a real run is driven.
+    if mode == "live":
+        return LiveReviewService(**kwargs)
+    if mode == "replay":
+        # dev/evaluate.py --mode replay is the reproducibility check (§T.1's L3
+        # tier); the clerk-facing UI has no use for it, so there is no
+        # ReviewService behind it and none is planned.
         raise NotImplementedError(
-            f"{mode!r} mode has real agents (P6) but no ReviewService behind them yet: "
-            f"the UI-side live path lands in P7. Use `python dev/evaluate.py --mode "
-            f"{mode}` to drive a real run today."
+            "'replay' mode has no ReviewService: it is dev/evaluate.py's "
+            "reproducibility check, not something the clerk-facing UI drives. Use "
+            "`python dev/evaluate.py --mode replay` directly."
         )
-    raise ValueError(f"unknown mode {mode!r}: expected one of {sorted(SERVICES)}")
+    raise ValueError(f"unknown mode {mode!r}: expected one of {sorted(SERVICES)} plus 'live'")
 
 
 # --- Presentation helpers -----------------------------------------------------------

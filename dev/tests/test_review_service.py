@@ -532,8 +532,12 @@ def test_mock_service_discards_state_older_than_the_case_document(mock_service, 
 def test_service_for_mode_switch():
     assert isinstance(review.service_for_mode("fixture"), review.RealReviewService)
     assert isinstance(review.service_for_mode("mock"), review.MockPipelineReviewService)
+    # "live" has a real ReviewService behind it since P7 — see test_live_review_service.py
+    # for its own behavior. "replay" still has none: it is dev/evaluate.py's
+    # reproducibility check, not something the clerk-facing UI drives.
+    assert isinstance(review.service_for_mode("live"), review.LiveReviewService)
     with pytest.raises(NotImplementedError):
-        review.service_for_mode("live")
+        review.service_for_mode("replay")
     with pytest.raises(ValueError):
         review.service_for_mode("turbo")
 

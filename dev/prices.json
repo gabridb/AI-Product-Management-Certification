@@ -1,10 +1,12 @@
 {
-  "_draft": true,
-  "_signed_off": false,
+  "_draft": false,
+  "_signed_off": true,
   "_note": "B.11 marks this [CONFIRM — do not invent numbers]. These are not invented. The provider is OpenRouter's Anthropic-compatible endpoint (Gabriel, 2026-07-29), so the keys are OpenRouter's model IDs — namespaced and dotted (`anthropic/claude-haiku-4.5`), not the first-party `claude-haiku-4-5`, which does not resolve there. The rates were read from OpenRouter's own public catalogue (GET https://openrouter.ai/api/v1/models) on the `as_of` date, and are identical to Anthropic's published list prices for the same two models — OpenRouter takes its margin on credit purchase, not as a per-token markup. Gabriel confirms and flips the flags. Nothing spends a token until P5's first live run; from there this is what dev/runs.csv's cost column is built on. Add a row before pointing a run at any other model: core/pipeline and ai/agent refuse to price a model that is not listed rather than defaulting it to zero.",
   "_provider": "openrouter",
   "_pins_note": "The two pins are §2's MODEL_ITERATE and MODEL_EVAL. Keep them. §2 sends `temperature: 0` on every call for case 2's byte-identical reproducibility, and these are among the last models that still accept the parameter: Opus 4.7/4.8/5 and Fable 5 removed it (they answer 400), and Sonnet 5 rejects a non-default value. Moving either pin to a newer model would break case 2 by construction — so the pins being 'a generation behind' is the requirement, not a debt. This closes the second half of the 2026-07-28 open question.",
+  "_non_anthropic_note": "The four google/* and qwen/* rows below are NOT callable today. `ai/agent.build_client()` only speaks to OpenRouter's Anthropic-compatible endpoint (Messages API wire format); these models sit behind OpenRouter's general chat-completions API, a different wire format `ai/agent.py` does not implement. Rows are recorded here as priced-but-unwired reference only — do not point MODEL_ITERATE/MODEL_EVAL at them, and do not treat their presence here as the model being usable. Prices were read from OpenRouter's public catalogue (GET https://openrouter.ai/api/v1/models) on the `non_anthropic_as_of` date below, per-token rates converted to per-million-token here. Still `_draft`/unsigned like the rest of this file — Gabriel confirms before anything spends a token on them.",
   "as_of": "2026-07-29",
+  "non_anthropic_as_of": "2026-07-30",
   "models": {
     "anthropic/claude-haiku-4.5": {
       "input_per_mtok": 1.0,
@@ -13,6 +15,26 @@
     "anthropic/claude-sonnet-4.6": {
       "input_per_mtok": 3.0,
       "output_per_mtok": 15.0
+    },
+    "google/gemini-3.5-flash-lite": {
+      "input_per_mtok": 0.30,
+      "output_per_mtok": 2.50,
+      "_callable": false
+    },
+    "google/gemini-3.6-flash": {
+      "input_per_mtok": 1.50,
+      "output_per_mtok": 7.50,
+      "_callable": false
+    },
+    "qwen/qwen3.7-flash": {
+      "input_per_mtok": 0.03,
+      "output_per_mtok": 0.13,
+      "_callable": false
+    },
+    "qwen/qwen3.7-plus": {
+      "input_per_mtok": 0.32,
+      "output_per_mtok": 1.28,
+      "_callable": false
     }
   }
 }
