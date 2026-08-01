@@ -148,6 +148,13 @@ def create_app(service: review.ReviewService | None = None, mode: str | None = N
             state = svc.approve(case_id, clerk)
         except FileNotFoundError:
             abort(404)
+        except review.UnresolvedEscalations:
+            # 409: the request is well-formed but the state it targets conflicts
+            # with it — a clerk cannot publish over an escalation still pending.
+            # publish.html already hides the live Approve button in this state
+            # (belt-and-suspenders, per CLAUDE.md's no-domain-logic-in-app.py rule
+            # the real gate has to live in the service either way).
+            abort(409)
         return render_main(case_id, state)
 
     @flask_app.route("/review/<case_id>/audit")

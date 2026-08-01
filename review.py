@@ -94,6 +94,17 @@ class EntityNotFound(KeyError):
     """Raised when correct_role/undo is asked for a canonical name not in the case."""
 
 
+class UnresolvedEscalations(ValueError):
+    """Raised by approve() when the state still carries an open escalation.
+
+    A clerk signs off on the document, not just on the entities the agent already
+    resolved by itself — publishing over a pending escalation would ship a role the
+    system itself flagged as undecided. Checked against the root `escalations` list
+    (B.7), which `sync_root_escalations` keeps in lockstep with each entity's own
+    `escalated` flag, so there is one place to ask.
+    """
+
+
 def list_case_ids() -> list[str]:
     """The queue-eligible documents: the 7 cases, with the learning pair split a/b.
 
@@ -524,6 +535,10 @@ class RealReviewService(FixtureReviewService):
 
     def approve(self, case_id: str, clerk: str) -> dict:
         state = self._read(case_id)
+        if state.get("escalations"):
+            raise UnresolvedEscalations(
+                f"{case_id}: {len(state['escalations'])} escalation(s) still open"
+            )
         state["status"] = "approved"
         state["approved_by"] = clerk
         state["approved_at"] = datetime.now(timezone.utc).isoformat()

@@ -316,6 +316,31 @@ def test_approve_htmx_action_marks_approved(client):
 
 
 @pytest.mark.ui
+def test_review_page_hides_the_approve_form_while_an_escalation_is_open(client):
+    """publish.html must not offer a live Approve form on a case that still has
+    an open escalation (case 5 opens with two) — the clerk should see why, not
+    a button that then 409s."""
+
+    body = client.get("/review/case_05_escalation").get_data(as_text=True)
+    assert 'hx-post="/review/case_05_escalation/approve"' not in body
+    assert "still pending" in body
+
+
+@pytest.mark.ui
+def test_approve_route_conflicts_while_an_escalation_is_open(client, service):
+    """Server-side gate, independent of the template: even a direct POST must not
+    be able to publish over an unresolved escalation, and the case must be left
+    unapproved."""
+
+    response = client.post(
+        "/review/case_05_escalation/approve",
+        data={"clerk": "clerk.demo"},
+    )
+    assert response.status_code == 409
+    assert service.load("case_05_escalation")["status"] != "approved"
+
+
+@pytest.mark.ui
 @pytest.mark.parametrize(
     "path, data",
     [

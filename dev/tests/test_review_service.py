@@ -280,6 +280,34 @@ def test_approve_sets_status_and_signoff(service):
 
 
 @pytest.mark.unit
+def test_approve_refuses_while_an_escalation_is_open(service):
+    """A clerk must not be able to publish a document with an escalation still
+    pending — case 5 opens with two (KATIA, ADAEZE OKONKWO). Approving must raise
+    and leave the state untouched, not just get rejected after the fact."""
+
+    before = service.load("case_05_escalation")
+    assert before["escalations"]
+
+    with pytest.raises(review.UnresolvedEscalations):
+        service.approve("case_05_escalation", "clerk.demo")
+
+    after = service.load("case_05_escalation")
+    assert after["status"] != "approved"
+    assert after["approved_by"] is None
+    assert after["approved_at"] is None
+
+
+@pytest.mark.unit
+def test_approve_succeeds_once_every_escalation_is_resolved(service):
+    service.correct_role("case_05_escalation", "KATIA", "victim")
+    service.correct_role("case_05_escalation", "ADAEZE OKONKWO", "guardian")
+
+    state = service.approve("case_05_escalation", "clerk.demo")
+    assert state["status"] == "approved"
+    assert state["escalations"] == []
+
+
+@pytest.mark.unit
 def test_resolving_an_escalation_clears_the_root_escalation_list(service):
     """B.7 carries escalations twice (per-entity and root). correct_role used to
     clear only the entity's copy, so a clerk-resolved escalation kept counting as
