@@ -3,7 +3,7 @@
 One clerk correction becomes one depersonalized *pattern*: a sentence about the
 structural cue that was misread, which is injected into Agent 2's prompt as a
 few-shot example on later runs. The judgment in that sentence belongs to a
-`PatternGenerator` (`ai/agent.py`); everything here is plumbing — generate, check,
+`PatternGenerator` (`ai/pattern_generator.py`); everything here is plumbing — generate, check,
 write, format, inject.
 
 **`assert_pattern_clean` is the most important function in this file.** The risk

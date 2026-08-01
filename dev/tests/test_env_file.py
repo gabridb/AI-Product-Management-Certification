@@ -1,4 +1,4 @@
-"""Tests for `.env` loading (`ai/agent.load_env_file`), added 2026-07-29.
+"""Tests for `.env` loading (`ai/clients.load_env_file`), added 2026-07-29.
 
 Written before the implementation, per CLAUDE.md's test-first rule. All L1 (`unit`).
 
@@ -16,7 +16,12 @@ act, and a `.env` that silently overrode it would be a debugging trap.
 
 import pytest
 
-from ai.agent import ENV_FILE, MissingCredentials, REPO_ROOT, build_client, load_env_file
+# `ENV_FILE`/`load_env_file` come from `ai.clients`, never from the `ai.agent` front
+# door, which deliberately does not re-export them: `load_env_file` reads `ENV_FILE` as
+# `ai.clients`'s own global at call time, so redirecting a re-exported copy would be a
+# silent no-op — and this file's last two tests are what prove the redirect bites.
+from ai.clients import ENV_FILE, MissingCredentials, build_client, load_env_file
+from ai.config import REPO_ROOT
 
 
 def write_env(tmp_path, body: str):
@@ -119,7 +124,7 @@ def test_a_missing_file_is_a_no_op(tmp_path):
 @pytest.mark.unit
 def test_build_client_picks_the_key_up_from_the_file(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    monkeypatch.setattr("ai.agent.ENV_FILE", write_env(tmp_path, "OPENROUTER_API_KEY=sk-or-v1-f\n"))
+    monkeypatch.setattr("ai.clients.ENV_FILE", write_env(tmp_path, "OPENROUTER_API_KEY=sk-or-v1-f\n"))
 
     assert build_client().auth_headers == {"Authorization": "Bearer sk-or-v1-f"}
 
@@ -127,7 +132,7 @@ def test_build_client_picks_the_key_up_from_the_file(tmp_path, monkeypatch):
 @pytest.mark.unit
 def test_build_client_still_refuses_when_the_file_has_no_key(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    monkeypatch.setattr("ai.agent.ENV_FILE", write_env(tmp_path, "SOMETHING_ELSE=1\n"))
+    monkeypatch.setattr("ai.clients.ENV_FILE", write_env(tmp_path, "SOMETHING_ELSE=1\n"))
 
     with pytest.raises(MissingCredentials) as excinfo:
         build_client()
@@ -150,10 +155,10 @@ def test_env_file_loading_is_isolated_under_test(request):
     """And this half proves the redirect is actually in force, so a real `.env` in
     Gabriel's checkout can never decide whether the suite passes."""
 
-    import ai.agent
+    import ai.clients
 
-    assert ai.agent.ENV_FILE != REPO_ROOT / ".env"
-    assert not ai.agent.ENV_FILE.exists()
+    assert ai.clients.ENV_FILE != REPO_ROOT / ".env"
+    assert not ai.clients.ENV_FILE.exists()
 
 
 @pytest.mark.unit

@@ -13,7 +13,7 @@ Three things worth knowing before changing anything here:
   (every clerk mutation) have to apply exactly the same one. Two copies would drift,
   and the drift would show up as a document that changes when the clerk touches an
   unrelated card. `review.rebuild_state` is a re-export, asserted by a test.
-* **Entity assembly lives here, not in `ai/agent.py`.** §T.3 lists it under the agent
+* **Entity assembly lives here, not in `ai/`.** §T.3 lists it under the agent
   block, but deduplicating names needs no prompt, no model and no token, which is the
   seam CLAUDE.md draws — so it sits on the deterministic side and is testable without
   an agent at all.

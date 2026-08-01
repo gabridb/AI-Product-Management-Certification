@@ -98,11 +98,15 @@ def _isolate_env_file(tmp_path, monkeypatch):
     Verified load-bearing: with a real `.env` on disk and this fixture disabled, two
     tests fail. It only works because `load_env_file` resolves its default at call
     time — written with `path: Path = ENV_FILE`, this `setattr` would be inert.
+
+    It patches **`ai.clients`**, the module that actually reads the global, and not the
+    `ai.agent` front door: `ai/agent.py` deliberately does not re-export `ENV_FILE`, so
+    redirecting a copy there would be inert for exactly the same reason.
     """
 
-    import ai.agent
+    import ai.clients
 
-    monkeypatch.setattr(ai.agent, "ENV_FILE", tmp_path / "does-not-exist" / ".env")
+    monkeypatch.setattr(ai.clients, "ENV_FILE", tmp_path / "does-not-exist" / ".env")
     # And the environment variable itself, since P6. Blocking only the *file* left the
     # other half open, and it bit the moment `--mode live` became a real code path: a
     # `test_evaluate.py` test that expected a refusal instead built a client from a
