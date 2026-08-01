@@ -185,7 +185,11 @@ class UnknownTool(KeyError):
 
 
 class ToolBox:
-    """Executes the three tools against one document and its registry.
+    """Executes the two *read* tools against one document and its registry.
+
+    `escalate_to_human` and `emit_classification` are terminal moves the loop
+    interprets itself (see the module docstring), so `execute` only ever dispatches
+    `search_in_document` and `lookup_registry`.
 
     Deliberately not a set of free functions: every tool call is scoped to the
     document being processed, and a tool that could reach a *different* document is a
