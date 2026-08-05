@@ -89,6 +89,31 @@ CASE_TYPE_LABELS = {
 
 STATUS_LABELS = {"processing": "In progress", "in_review": "To do", "approved": "Done"}
 
+_CASE_ID = re.compile(r"^case_(\d+)_(.+)$")
+
+
+def case_index(case_id: str) -> str:
+    """The `dev/cases/` folder number a queue row came from: `case_01_happy_path` -> "01".
+
+    Derived from the id rather than stored on the state, so it cannot disagree with the
+    folder the document was actually read from — the same reasoning that keeps B.1's
+    offsets searched for instead of written into the answer keys.
+
+    Two shapes it has to survive. The learning pair is one folder and two rows
+    (`list_case_ids` splits it `_a`/`_b`), so the tag rides along — `07a`, `07b` —
+    because two rows both reading `07` would be indistinguishable in the queue. And the
+    hand-authored `state_*` UI fixtures have no case folder behind them at all, so they
+    get the same em dash `type_label` already falls back to rather than an invented
+    number.
+    """
+
+    match = _CASE_ID.match(case_id or "")
+    if match is None:
+        return "—"
+    number, rest = match.group(1), match.group(2)
+    tag = rest[-1] if rest[-2:] in ("_a", "_b") else ""
+    return f"{number}{tag}"
+
 
 class EntityNotFound(KeyError):
     """Raised when correct_role/undo is asked for a canonical name not in the case."""
@@ -864,6 +889,7 @@ def present(state: dict, undoable: object = ()) -> dict:
         "court": court,
         "case_number": case_number,
         "title": title,
+        "case_index": case_index(state.get("case_id", "")),
         "type_label": CASE_TYPE_LABELS.get(state.get("case_id", ""), "—"),
         "status_label": STATUS_LABELS.get(state.get("status", ""), state.get("status", "")),
         "entities_count": len(state.get("entities", [])),

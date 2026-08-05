@@ -592,6 +592,37 @@ def test_present_parses_case_bar_fields(service):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "case_id, expected",
+    [
+        ("case_01_happy_path", "01"),
+        ("case_06_correction", "06"),
+        # The learning pair is ONE folder in dev/cases/ and TWO rows in the queue
+        # (`list_case_ids` splits it a/b), so the bare number would print twice with
+        # nothing to tell the rows apart. The tag rides along only where it exists.
+        ("case_07_learning_pair_a", "07a"),
+        ("case_07_learning_pair_b", "07b"),
+        # The hand-authored UI fixtures have no case folder behind them at all, so
+        # there is no number to show — same em dash `type_label` already falls back to
+        # rather than an invented index.
+        ("state_golden_mixed", "—"),
+        ("", "—"),
+    ],
+)
+def test_case_index_reads_the_number_from_the_case_id(case_id, expected):
+    assert review.case_index(case_id) == expected
+
+
+@pytest.mark.unit
+def test_present_exposes_the_case_index(service):
+    """The queue's ID column is a view field, not something `app.py` derives: routes
+    stay thin, and the review page gets the same number for free."""
+
+    assert review.present(service.load("case_01_happy_path"))["case_index"] == "01"
+    assert review.present(service.load("case_07_learning_pair_b"))["case_index"] == "07b"
+
+
+@pytest.mark.unit
 def test_present_buckets_entities_golden_mixed():
     state = json.loads(
         (review.FIXTURES_DIR / "state_golden_mixed.json").read_text(encoding="utf-8")

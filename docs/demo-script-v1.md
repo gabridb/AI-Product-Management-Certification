@@ -84,7 +84,9 @@ Take a still of each of these before you start cutting, so a lost clip doesn't c
 | 7 | Scoreboard | Terminal, run `python dev/evaluate.py --cases all --mode replay --no-write`. Frame the final summary block only. | 15s |
 | 8 | Metrics | `/metrics`. Frame the table row. | 8s |
 
-**On Beat B, order matters.** `approve()` has no gate — it will publish a document with an unresolved escalation and a minor's real name still in it. Resolve the escalation *first*, then approve. Never film the reverse.
+**On Beat B, order matters — and the product now enforces it.** As of 2026-08-01 `approve()` refuses to certify while an escalation is open: the service raises, the route answers 409, and `publish.html` shows a disabled button with the count instead of a live form. So resolve the escalation *first*, then approve — filming the reverse no longer shows a bug, it shows a dead click on a disabled button, which is worse television.
+
+**What is still ungated: a clerk-added entity left unclassified.** `add_entity` writes `escalated: false`, so the root `escalations` list stays empty and approve succeeds — publishing a name the clerk personally flagged as missed. Do not demonstrate "add missed entity" on camera unless you classify it before approving.
 
 ---
 

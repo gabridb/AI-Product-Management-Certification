@@ -41,6 +41,22 @@ def test_queue_page_returns_200_and_lists_cases(client, service):
 
 
 @pytest.mark.ui
+def test_queue_page_shows_the_case_index_column(client, service):
+    """The ID column carries the `dev/cases/` folder number for every row.
+
+    Asserted through a `data-case-index` attribute rather than the bare digits: "01"
+    also occurs inside case numbers like "24-CV-01187", so a plain substring check
+    would pass without the column ever rendering.
+    """
+
+    body = client.get("/").get_data(as_text=True)
+    assert ">ID<" in body, "the column header should be rendered"
+    for case_id in review.list_case_ids():
+        expected = review.case_index(case_id)
+        assert f'data-case-index="{expected}"' in body, f"no ID cell for {case_id}"
+
+
+@pytest.mark.ui
 def test_queue_reflects_review_state_status(service, client):
     # before approval, case_01 should read "To do" (status in_review)
     body = client.get("/").get_data(as_text=True)
