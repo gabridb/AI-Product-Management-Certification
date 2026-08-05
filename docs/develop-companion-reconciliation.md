@@ -1,8 +1,10 @@
 # Develop Companion — reconciliation with this build
 
-**Decision (Gabriel, 2026-07-29):** the course's *Agentic AI Capstone Develop Companion v0.3* is used here as a **grading rubric, not a build script**. The Flask/ports application continues per `docs/anonymizer-implementation-plan-v1.7.md`. The kit's prompts 01–22 are not executed; its completion target and its 8 PRD rows are.
+**Decision (Gabriel, 2026-07-29, reaffirmed 2026-07-31 and 2026-08-01):** the course's *Agentic AI Capstone Develop Companion v0.3* is used here as a **grading rubric, not a build script**. The Flask/ports application continues per `docs/anonymizer-implementation-plan-v1.7.md`. The kit's prompts 01–22 are not executed; its completion target and its 8 PRD rows are.
 
 The kit itself is not copied into this repo — it ships its own `CLAUDE.md` and `design/TOKENS.css`, both of which would shadow ours. This file is the only trace it leaves.
+
+**Verified 2026-08-01** against working tree at `e4e3bc3`. Every claim below was checked against source, templates, or a run artifact — not against `PROGRESS.md` prose. The corpus figures come from `python3 dev/evaluate.py --cases all --mode replay --no-write`, re-run today: **6/7 PASS, 0 leaks, 4 over-redactions, 2 escalations, 91% autonomous resolution (20/22), 48 calls, $0.22568**, hash-checked across all 48 recorded calls. The working tree is substantively clean — `git diff` reports 135 files only because of CRLF churn (20,973 insertions against 20,973 deletions; `--ignore-all-space` leaves 2 files).
 
 ---
 
@@ -23,75 +25,136 @@ Everything else in the kit is scaffolding for a student who has not built anythi
 
 | Kit rule | Our position | Risk |
 |---|---|---|
-| Prototype is one `index.html`, vanilla JS, no build step | Flask + htmx, `core`/`ai`/`dev` ports | None. No PRD row asks how the prototype is packaged; row 2 asks what the user *does*. Ours is already answered in those terms. |
-| API key in a settings panel + `localStorage` | `ANTHROPIC_API_KEY` env var, never committed | None — strictly stronger. The kit's rule exists to keep keys out of the file; ours keeps them out of the browser too. |
-| Style with the kit's locked `design/TOKENS.css`, pick one of three skins | `design/DESIGN.md` (Wise-inspired kit), resolved 2026-07-21 | None. The kit locks design so PMs do not burn time choosing fonts. That problem is already solved here. |
-| Replace the Northstar CSVs / policies with your own | Never used them; `dev/cases/` + `names.json` are the world | None. |
-| Exactly five eval cases | Seven (plan v1.7, Appendix C) | None — exceeds. The rubric says "at least five." |
+| Prototype is one `index.html`, vanilla JS, no build step | Flask + htmx, `core`/`ai`/`dev` ports | None. No PRD row asks how the prototype is packaged; row 2 asks what the user *does*. |
+| API key in a settings panel + `localStorage` | `.env` via `load_env_file` (`ai/agent.py`), never committed, never in the browser | None — strictly stronger. |
+| Style with the kit's locked `design/TOKENS.css`, pick one of three skins | `design/DESIGN.md` (Wise-inspired), tokens inlined in `templates/base.html` | None. The kit locks design so PMs do not burn time choosing fonts. Solved here already. |
+| Replace the Northstar CSVs / policies with your own | Never imported them; `dev/cases/` + `names.json` are the world | None. |
+| Exactly five eval cases | Seven cases / eight documents | None — exceeds. |
+| Agent replies in a text format you then parse | Structured tool call (`emit_classification`) | None — stronger. There is no parse-failure path to render. |
 | Stop at the end of Develop, do not deploy | Already the plan's shape | None. |
 
-**One nuance worth keeping.** The kit insists the console show *labeled stages* rather than a chat wall, and that a stranger be able to follow a case through all five without narration. Our review screen is organized by entity bucket, not by loop stage. That is a better clerk tool and a worse demo diagram. Before the video, check the two-minute test on the review screen cold: can a viewer name the input, the decision, and where the human is in control?
+## 3. Prompt-by-prompt verification
 
-## 3. Kit rules that *do* bite
+Gate 0 is met: PRD §1 DISCOVERY and §2 DESIGN are complete, and the loop, the seven cases, the boundary case and the output fields are all named there.
 
-### 3.1 There is no live agent yet — this is the whole gap
+### Section A — the agent (01–09)
 
-The kit's completion criterion #1 is a real `messages.create` producing a decision on screen. Phase 4 closed with **zero API calls anywhere, by design**. Part II (P5 `ClaudeAgent1`, P6 `ClaudeAgent2`) is what closes it, and `PROGRESS.md` already names the two sign-offs that gate it.
-
-### 3.2 The current 7/7 is not evidence, and the rubric knows it
-
-`dev/evaluate.py --cases all --mode mock` → 7/7 PASS. But `MockAgent1`/`MockAgent2` are **derived from the answer keys they are then graded against**. That is a self-consistency check of the pipeline — exactly what P3 needed it to be — and it is worth nothing as an eval result.
-
-The kit is unusually pointed here: *"After section C, if all five evals passed on the first run, say so: untested-looking tables read as untested."* A 7/7 from mocks would read worse than suspicious to a grader who understands what a mock is. **PRD row 5 cannot be written from mock-mode numbers.** It needs P5/P6 output against the signed keys.
-
-### 3.3 The approve gate has no teeth
-
-`approve()` will publish a case with unresolved escalations and pending-classification entities still open — on case 5 that means signing off a document with a minor's real name in it. `PROGRESS.md` records this as deliberate (not in P3's task list, and gating publish changes the demo flow) and calls it "the strongest candidate for the next small change."
-
-Against this rubric it is more than that. The kit's non-negotiable is *"the human gate is real"* and *"nothing is marked complete without one of these clicks."* A demo where the clerk can publish past an unresolved escalation undercuts the exact claim the product is making. It is also, conveniently, a strong candidate for **row 6's documented improvement** if an eval case surfaces it.
-
-### 3.4 Undo is missing from three of four card types
-
-Recorded in `PROGRESS.md` as a known template gap. The kit's human-control criterion is Approve / **Edit** / Escalate, all working. A clerk who corrects an entity out of the Anonymized bucket and then cannot revert is a visible hole in the "human control working" must-show. Purely a template fix; the service, route and history all work and are tested.
-
-### 3.5 PRD row 7 is stale
-
-The *Known limitations* answer still reads: *"Identifier coverage is 3 of ~20 legally relevant types (national ID, phone, plate)"* and *"porting to a different country means new identifier regexes, not a new loop."* Identifier anonymization was **cut from scope entirely on 2026-07-26** — the prototype anonymizes names only. The paragraph also still carries jurisdiction-specific framing ("in a small country").
-
-This is your graded coursework text, so it is flagged, not rewritten. But a limitations row describing a subsystem that does not exist is the kind of thing a reviewer catches.
-
-## 4. The 8 rows, mapped
-
-| # | Kit row | PRD field | Status |
+| # | What the kit wants | State | Evidence |
 |---|---|---|---|
-| 1 | Prototype scope — the one loop | Prototype / Prototype scope | **Answered.** The wrong → corrected → learned → right arc reads exactly as the kit's five stations. |
-| 2 | User interaction | Prototype / User interaction | **Answered**, and richer than the kit's three buttons. Name the three actions explicitly (approve / correct / decide escalation) so the rubric's shape is visible. |
-| 3 | Synthetic data used | Data / Synthetic data used | **Answered.** Says "Fifteen UI fixtures" — confirm against `dev/fixtures/` after the v1.7 case-set reduction. |
-| 4 | Eval cases | Evaluation / Eval cases | **Answered.** Seven cases, happy/edge/boundary all present. |
-| 5 | Eval results | Evaluation / Eval results | **Blank — blocked on P5/P6.** See §3.2. Mock numbers cannot fill this. |
-| 6 | Improvement made | Iteration / Improvement made | **Blank — blocked on a real failure.** §3.3 is the standing candidate if evals surface it. |
-| 7 | Known limitations | Constraints / Known limitations | **Answered but stale.** See §3.5. |
-| 8 | Prototype evidence | Demo / Prototype evidence | **Blank, but writable now.** The loop runs end to end on mocks; row 8 describes what a viewer sees, not what model produced it. Only the refusal beat needs checking on screen first. |
+| 01 | Synthetic world, seeded so every eval case has matching data | **Met, exceeds** | `dev/cases/` — 7 cases, 8 documents of 614–1,213 words, every one with a schema-validated `answer_key.json`; `names.json` substitute list; 15 UI fixtures in `dev/fixtures/`. (`PROGRESS.md`'s "≥920 words each" is stale: `case_02` is 614.) |
+| 02 | The world visible on screen | **Met** | `/` → `templates/queue.html`: all 7 cases with title, type, court, entity count, status. |
+| 03 | System prompt compiled from the PRD; cannot-do rules; escalation triggers | **Met, exceeds** | `AGENT2_SYSTEM` (`ai/agent.py:1714`) — closed 16-role list, the organization rule, the grammar fields, tool policy, confidence policy, `escalate_to_human` as last resort. `AGENT1_SYSTEM` (`:572`). Versioned `a1.1` / `p1.2`, and `agent2_prompt_version()` stamps the few-shot count (`p1.2+fs0`) into every artifact. |
+| 04 | First live decision from a real API call | **Met** | `ClaudeAgent1` (`:614`), `ClaudeAgent2`, `agents_for_mode` (`:712`), `ANONYMIZER_MODE=live`. 27 live corpus runs under `dev/runs_raw/live-*`. |
+| 05 | Labeled output fields **plus a WHY line** on screen | **Partial — see §4.1** | Fields are structured, not parsed. But `justification` is never rendered: `templates/partials/entity_card.html` shows name → substitute, confidence badge, mention count, roles. Nothing else. |
+| 06 | The boundary refuses, visibly, with the rule stated | **Met** | Low confidence routes to the Escalations panel; `partials/escalations.html` renders category, `escalation.reason`, and a color per `ESCALATION_COLORS`. Verified in replay: 2 escalations, both from the confidence label, `escalate_to_human` not used. |
+| 07 | Human gate (3 working actions) + a run log | **Met / partial** | Gate: Approve, Correct role, Undo, Add missed entity, Resolve escalation — all htmx, all persisted, `clerk_action` stamped per entity. Undo now ships on all four card types. Log: the B.7 artifact downloads at `/review/<id>/audit` and carries every action, but there is no on-screen "time · case · decision · human action" list. |
+| 08 | Citations by name; never invent missing data | **Met in the model, absent from the screen** | The prompt requires `justification` to "cite the text, do not restate the role", and live justifications are literal document quotes (e.g. *"The document states 'the State was represented by Assistant District Attorney ELENA VOSS'"*). Never rendered — same gap as 05. Invention is blocked separately: `assert_pattern_clean` (`core/learning.py`) and the offset check in `app.py`'s `add_entity`. |
+| 09 | Run-all sweep with a summary | **Met, as CLI** | `python3 dev/evaluate.py --cases all --mode {mock,replay,live}` → per-case PASS/FAIL + corpus summary. Re-verified today. |
 
-Four of eight are done, one is stale, one is writable today, two are genuinely gated on Part II.
+### Section B — the console (10–15)
 
-## 5. Decisions that are yours
+| # | What the kit wants | State | Evidence |
+|---|---|---|---|
+| 10 | Product chrome from locked tokens | **Met** | `templates/base.html` — own token set from `design/DESIGN.md`; nav, cards, pills, badges, chips, review grid. |
+| 11 | Five labeled stages: INPUT → CONTEXT → DECISION → OUTPUT → REVIEW | **Not met, deliberate** | The review screen is a document pane plus a sidebar bucketed by *outcome* (Anonymized / Kept visible / Pending / Escalations). The five stations exist in the product; they are not labeled on screen. Better clerk tool, worse demo diagram — unchanged since the first pass. |
+| 12 | Outcome states + a permanent boundary sentence | **Partial** | States are visible: status pills, chip styles, "Approved" plus sign-off line and audit download. The permanent line reads *"AI can make mistakes. Review important information."* — not *"Nothing is sent without human approval."* Since 2026-08-01 `approve()` is gated on open escalations, so that stronger sentence is now nearly true — but not exactly, because a clerk-added entity left unclassified carries no escalation and approve lets it through. Keep the current wording until that half is closed; see §4.5. |
+| 13 | Pick and lock one skin | **Met** | Own design system, no switcher. |
+| 14 | Five one-click eval-case chips labeled by what they test | **Partial** | Queue has search, type filter, and status pills with counts; every case is one click from the queue. There is no row of "what this tests" chips. For a 4:00 video whose beats are cases 4, 5 and 7a/b, the queue is enough. |
+| 15 | Empty / thinking / error states | **Met** | `no_results` empty state on the queue, `error.html` for 404, `processing` status pill. No missing-key first-run state, because the key is not user-supplied here. |
 
-Unchanged from `PROGRESS.md`, restated because they now gate a graded row rather than just a phase:
+### Section C — evals (16–20)
 
-1. **Sign off the 7 `answer_key.json` files** (`_draft: true` on all). Row 5 is scored against them. Per the authorship-split rule the corrections were proposed by the same model lineage that will be evaluated — this is the last comfortable moment.
-2. **Sign off `dev/prices.json`** — the numbers *and* the model pins. The pins are a generation behind, and several current models reject the `temperature: 0` the loop sends on every call. If the pins move, that line moves with them. A wrong pin fails P5 on its first call.
-3. **Whether to gate `approve()`** (§3.3) — it changes the demo flow, so it is a product call, not a side effect of a phase.
-4. **Whether to update PRD row 7** (§3.5) — your text, your call.
+| # | What the kit wants | State | Evidence |
+|---|---|---|---|
+| 16 | Case runner: case / expected / actual / verdict | **Met, as CLI** | `dev/evaluate.py` — `grade_detailed` prints the first divergence per case. |
+| 17 | Five verdicts, filled honestly by a human | **Met, verified** | 6/7 PASS re-run today. Case 7a is reported as a failure rather than special-cased, and PRD row 5 carries the full expected/actual/verdict table. |
+| 18 | Scoreboard: Pass / Needs work / Fail counts, total run, last-run date | **Partial — see §4.2** | `/metrics` exists and is the "I tested my agent" screen, but it plots leak / over-redaction / tokens / cost per run. The verdicts are CLI-only. |
+| 19 | One improvement, before → change → after | **Met** | a1.0 → a1.1 title-folding leak (Officer MARCUS KOWALSKI: 8 of 9 mentions would have published under his real surname). Fixed in the prompt, not the code; re-run across all 8 documents. PRD row 6. |
+| 20 | Known-limitations panel | **Met in the PRD, not on screen** | PRD row 7, rewritten 2026-07-31 and trimmed 2026-08-01 when the gate landed — eight specific limits; the ungated-`approve()` entry was removed. Nothing renders them in the app. |
 
-## 6. Route to done
+### Section D — evidence (21)
 
-1. Sign off the answer keys and `dev/prices.json`.
-2. **P5 — `ClaudeAgent1`.** First real `messages.create`, recorded from its first call.
-3. **P6 — `ClaudeAgent2`.** The system prompt. This is what makes rows 5 and 6 answerable.
-4. Run the 7 cases live. Record expected / actual / verdict **by hand** — the agent does not grade itself, and neither does its lineage.
-5. Take the worst failure, make the smallest fix that addresses the cause, re-run **all seven** (the fix must not break the others). That is row 6.
-6. Fix §3.4, decide §3.3, refresh §3.5.
-7. Write rows 5, 6, 8. Screenshots: console with a decided case, the refusal, the metrics tab.
+Rows: **met**, all 8 written. Readability: one leftover debug link — **"Dev states" sits in the global nav** (`base.html`), on every page. Screenshots: **not taken**.
 
-Nothing in steps 2–5 departs from plan v1.7. The kit adds no work to Part II; it adds a reason to be honest about what the mock-mode 7/7 does and does not prove.
+## 4. The gaps that are real, ranked
+
+### 4.1 The per-entity trace is in the data and not on the screen — the one that matters
+
+PRD row 2 says the clerk *"inspects the per-entity trace (reasoning, tool calls, confidence, cost)."* Row 8 says *"beside it one card per person: the role the agent settled on, its reasoning in its own words, which tools it called, its confidence, and what that person cost in tokens."*
+
+The entity card renders: name → substitute, a confidence badge, mention count, roles, and buttons.
+
+Every field those rows promise is in the artifact and none of it is rendered. Checked directly against `dev/runs_raw/live-*/case_01_happy_path.json`:
+
+- `entity.justification` — present, a literal document quote
+- `entity.tool_calls`, `entity.turns` — present
+- `tokens.agent2_by_entity` — present, per person
+
+`grep -rn "justification\|tool_calls\|turns" templates/` returns nothing.
+
+This is kit prompts 05 and 08 at once, and it is the only place where **a graded PRD row describes a screen a reviewer will not find**. Two fixes, and it is a product call which:
+
+- **Render it.** Add `justification` (and optionally tool calls / turns / that entity's token count) to `entity_card.html`, `kept_card.html` and `escalations.html`. Purely a template change — the data is already in `view`. This also lands the kit's WHY line and its citation tags in one edit, and it is the strongest single upgrade available to the video.
+- **Or soften rows 2 and 8** to describe what the card actually shows.
+
+Rendering it is the better trade: it is small, it is the rubric's own "reasons + citations" requirement, and it makes the reasoning beat of the demo self-evident instead of narrated.
+
+### 4.2 The eval scoreboard has nothing to photograph
+
+The rubric's third screenshot is the scoreboard — pass / needs-work / fail counts, total cases, last-run date. `/metrics` is a *drift* chart, not a verdict board; the 6/7 lives only in terminal output.
+
+Either screenshot the terminal readout (honest, and it names the cases), or add a counts strip above the `/metrics` table. The terminal shot costs nothing and is defensible.
+
+### 4.3 The metrics chart reads as a time series and is not one
+
+`dev/runs.csv` now holds four rows. All four are dated 2026-07-31 and all four are `p1.2+fs0` — they are four **models**, not four points in time. `metrics_series` (`review.py:922`) plots them as polylines in file order, and the last row (`openai/gpt-4o-mini`, `leak_role_dep` 0.20) makes the leak line **rise at the right edge**.
+
+On camera that reads as "quality got worse." The table's Model column disambiguates it for a careful reader; a viewer watching a line go up will not read the table. Before recording, either reorder the rows, filter the chart to one model, or narrate the chart as a bake-off rather than a trend.
+
+### 4.4 "Dev states" is leftover debug UI in the global nav
+
+Kit prompt 21 asks explicitly for debug UI to be removed. `/dev/states` is linked from `base.html`, so it appears in every screenshot and every second of the video. One line to remove from the nav; keep the route.
+
+### 4.5 Two smaller PRD/UI mismatches
+
+- Row 2 says the clerk decides escalated cards *"by choosing among option chips."* `partials/escalations.html` renders a role `<select>` plus a **Resolve** button. Reword the row, or restyle the control.
+- The permanent review-panel sentence is *"AI can make mistakes. Review important information."* The kit wants the boundary stated. `approve()` was gated on open escalations on 2026-08-01, which removes the original reason this wording had to stay soft — but one hole remains: a clerk-added entity with no role carries no escalation, so approve still publishes over it (verified by driving `RealReviewService` directly — `add_entity` then `approve` returns `status: "approved"` with the added string still in `final_document`). Close that and *"Nothing is sent without human approval"* becomes true and worth stating on screen.
+
+### 4.6 Screenshots not taken
+
+Console with a decided case, the refusal, the scoreboard. Still yours, still fifteen minutes.
+
+## 5. The 8 rows, verified
+
+| # | Kit row | Status as of 2026-08-01 |
+|---|---|---|
+| 1 | Prototype scope | **Written.** The wrong → corrected → learned → right arc maps onto the kit's five stations. |
+| 2 | User interaction | **Written**, but promises a trace panel that does not render — §4.1, plus the option-chips wording in §4.5. |
+| 3 | Synthetic data used | **Written and accurate.** "Seven synthetic court cases, eight documents… Fifteen UI fixtures" — counted and confirmed against `dev/cases/` and `dev/fixtures/`. |
+| 4 | Eval cases | **Written.** Seven cases; happy / reproducibility / two boundary / escalation / correction / learning. |
+| 5 | Eval results | **Written, and the numbers reproduce.** Re-verified today: 6/7, 0 leaks, 4 over-redactions, 2 escalations, 91% (20/22), 48 calls, $0.226, Claude Haiku 4.5 at a1.1/p1.2. The mock-mode caveat is stated in the row itself, which is the right place for it. |
+| 6 | Improvement made | **Written.** The a1.1 title-folding fix, with the over-generalization tail recorded honestly. |
+| 7 | Known limitations | **Written and current.** Eight limits. The ungated-approve entry was removed on 2026-08-01 when the gate landed; the personal-relationships entry was dropped the same day as out of scope. |
+| 8 | Prototype evidence | **Written**, and strong — but the reasoning it describes is not on screen. §4.1. |
+
+Eight of eight written. One dependency: §4.1 decides whether rows 2 and 8 are accurate or aspirational.
+
+## 6. Path B — the claim
+
+**B3 · Memory.** The build already satisfies it, and it is the only one of the four that fits without stretching:
+
+One clerk correction becomes one depersonalized *pattern* — a sentence about the structural cue that was misread, generated by `ClaudePatternGenerator`, checked by `assert_pattern_clean` **before** it is written, persisted to `learning.json`, and injected into Agent 2's system prompt as a few-shot block on every later run (`core/learning.py`, `build_agent2_system`). The memory is cross-case by construction: the correction made on case 7 document A is what makes document B come back right. The prompt version stamped in every artifact carries the pattern count (`p1.2+fs0`), so a run's memory state is auditable after the fact. The guard is the interesting part — it rejects the real names, the substitutes, *and* the individual name tokens of both, over-rejecting on purpose, because a pattern that leaks a name would be copied into every subsequent prompt and outlive the document it came from.
+
+Two honest caveats on the claim, both worth stating rather than hiding: the learned patterns are **not surfaced in the UI**, and the reset is deleting `learning.json`, not a switch. The kit's B3 wording asks for "visibly, with a reset switch." The mechanism is real and demonstrated on camera through its effect; the introspection is not built.
+
+The other three do not fit. **B4 (second agent)** — Agent 1 and Agent 2 are a pipeline split, not a critic reviewing the first agent's output. **B2 (real tool call)** — `search_in_document` and `lookup_registry` are real tool calls in a real agentic loop, but they are internal, and the kit means a live external lookup. **B1 (queue view)** — the queue exists, but it shipped as core product, not as a stretch.
+
+## 7. Route to done
+
+1. **Decide §4.1** — render the trace, or reword rows 2 and 8. Everything else is smaller than this.
+2. Remove the "Dev states" link from the nav (§4.4).
+3. Decide what the `/metrics` chart shows before recording (§4.3).
+4. Take the three screenshots; use the terminal readout for the scoreboard (§4.2, §4.6).
+5. Reword row 2's "option chips" (§4.5).
+
+Nothing here is blocked on anything else. Items 2–5 are under an hour together.
