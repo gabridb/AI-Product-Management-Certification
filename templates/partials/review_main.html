@@ -8,22 +8,26 @@
       <span><span class="chip chip--kept">&nbsp;&nbsp;</span> Kept visible</span>
     </div>
 
-    <div style="font-weight:600;display:flex;align-items:center;gap:8px">
-      Anonymized <span class="badge badge--high">{{ view.anonymized | length }}</span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px">
+      <span style="font-weight:600;display:flex;align-items:center;gap:6px">Anonymized <span class="badge badge--high">{{ view.anonymized | length }}</span></span>
+      <span style="font-weight:600;display:flex;align-items:center;gap:6px">Kept visible <span class="pill pill--todo">{{ view.kept | length }}</span></span>
+      {% if view.escalated %}<span style="font-weight:600;display:flex;align-items:center;gap:6px">Escalations <span class="pill pill--progress">{{ view.escalated | length }}</span></span>{% endif %}
+      {% if view.pending %}<span style="font-weight:600;display:flex;align-items:center;gap:6px">Pending <span class="pill pill--progress">{{ view.pending | length }}</span></span>{% endif %}
     </div>
-    {% for entity in view.anonymized %}{% include "partials/entity_card.html" %}{% endfor %}
 
-    <div style="font-weight:600;display:flex;align-items:center;gap:8px;margin-top:4px">
-      Kept visible <span class="pill pill--todo">{{ view.kept | length }}</span>
-    </div>
-    {% for entity in view.kept %}{% include "partials/kept_card.html" %}{% endfor %}
-
-    {% if view.pending %}
-    <div style="font-weight:600;display:flex;align-items:center;gap:8px;margin-top:4px">
-      Pending classification <span class="pill pill--progress">{{ view.pending | length }}</span>
-    </div>
-    {% for entity in view.pending %}{% include "partials/add_missed.html" %}{% endfor %}
-    {% endif %}
+    {# One list, ordered by document index and never re-sorted -- a card's slot is
+       permanent, including the card of whichever entity a clerk just corrected
+       (Gabriel, manual testing 2026-08-06: grouping cards into separate sections by
+       status made a card visibly jump between sections the moment its own status
+       changed). `entity.bucket` picks which partial renders it; the counts above
+       still come from the named buckets, only the layout stopped grouping by them. #}
+    {% for entity in view.all_entities %}
+      {% if entity.bucket == "anonymized" %}{% include "partials/entity_card.html" %}
+      {% elif entity.bucket == "kept" %}{% include "partials/kept_card.html" %}
+      {% elif entity.bucket == "escalated" %}{% include "partials/escalations.html" %}
+      {% else %}{% include "partials/add_missed.html" %}
+      {% endif %}
+    {% endfor %}
 
     <div class="add-missed-trigger" onmousedown="event.preventDefault()" onclick="anonAddMissedEntity('{{ view.case_id }}')"
          style="font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600">
@@ -34,13 +38,6 @@
       <input type="hidden" id="add-missed-start" name="start">
     </form>
   </div>
-
-  {% if view.escalated %}
-  <div class="sidebar-section">
-    <div class="eyebrow">Escalations</div>
-    {% for entity in view.escalated %}{% include "partials/escalations.html" %}{% endfor %}
-  </div>
-  {% endif %}
 
   {% include "partials/publish.html" %}
 </aside>

@@ -854,6 +854,18 @@ def present(state: dict, undoable: object = ()) -> dict:
     pure transform over the artifact. Defaulting to empty means a caller that cannot
     answer (the queue page, which has no undo controls) draws no button, instead of
     drawing one that would pop nothing.
+
+    A card's position must never change, including its own when a clerk corrects it
+    (reported 2026-08-06 against case 5: resolving KATIA's escalation bumped
+    ADAEZE OKONKWO's card down a slot; a later fix stopped that but the *edited*
+    card still visibly jumped between sections, which is the part Gabriel actually
+    objected to). `entities_count` buckets (`anonymized`/`kept`/`escalated`/`pending`)
+    are still returned, unchanged, for their counts — but the sidebar renders
+    `all_entities` instead: one list, ordered by document index, which is the one
+    thing about an entity that is permanently fixed (`state["entities"]` is
+    append-only — nothing ever reorders or removes from it). A status change moves an
+    entity between buckets; it can never move it within `all_entities`, so no card's
+    slot depends on any other entity's state, its own included.
     """
 
     undoable_names = set(undoable or ())
@@ -874,15 +886,18 @@ def present(state: dict, undoable: object = ()) -> dict:
         title = original_lines[3].strip()
 
     buckets: dict[str, list[dict]] = {"anonymized": [], "kept": [], "escalated": [], "pending": []}
+    all_entities: list[dict] = []
     for index, entity in enumerate(state.get("entities", [])):
         view = dict(entity)
         view["_index"] = index
         view["undoable"] = entity.get("entity") in undoable_names
         bucket = _entity_bucket(entity)
+        view["bucket"] = bucket
         if bucket == "escalated":
             category = (entity.get("escalation") or {}).get("category")
             view["escalation_color"] = ESCALATION_COLORS.get(category, "gray")
         buckets[bucket].append(view)
+        all_entities.append(view)
 
     return {
         **state,
@@ -893,6 +908,7 @@ def present(state: dict, undoable: object = ()) -> dict:
         "type_label": CASE_TYPE_LABELS.get(state.get("case_id", ""), "—"),
         "status_label": STATUS_LABELS.get(state.get("status", ""), state.get("status", "")),
         "entities_count": len(state.get("entities", [])),
+        "all_entities": all_entities,
         "anonymized": buckets["anonymized"],
         "kept": buckets["kept"],
         "escalated": buckets["escalated"],

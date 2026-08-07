@@ -649,6 +649,47 @@ def test_present_buckets_escalation_triad_with_colors():
 
 
 @pytest.mark.unit
+def test_present_all_entities_is_ordered_by_document_index_regardless_of_bucket():
+    """`view["all_entities"]` -- what the sidebar actually iterates -- is plain
+    document order, not grouped by status. Each item carries its `bucket`, so the
+    template can still pick the right card partial and label without the entity
+    ever changing list position for it."""
+
+    state = json.loads(
+        (review.FIXTURES_DIR / "state_golden_mixed.json").read_text(encoding="utf-8")
+    )
+    view = review.present(state)
+    assert [e["_index"] for e in view["all_entities"]] == list(range(len(view["all_entities"])))
+    buckets = {e["entity"]: e["bucket"] for e in view["all_entities"]}
+    assert buckets["AMANDA JOYCE WHITFIELD"] == "anonymized"
+    assert buckets["CASCADE RETAIL HOLDINGS INC."] == "kept"
+
+
+@pytest.mark.unit
+def test_correcting_one_entitys_role_never_moves_any_cards_slot(service):
+    """Case 5, reported 2026-08-06, in its final form: not just "an untouched
+    sibling shouldn't move" but "no card's slot ever changes, including the one
+    being corrected." KATIA is index 0, ADAEZE OKONKWO is index 1 -- that stays
+    true in `all_entities` no matter which of them is corrected, in which order,
+    even though both start escalated and both end up substituted."""
+
+    case_id = "case_05_escalation"
+
+    def slots():
+        view = review.present(service.load(case_id))
+        return {e["entity"]: e["_index"] for e in view["all_entities"]}
+
+    before = slots()
+    assert before == {"KATIA": 0, "ADAEZE OKONKWO": 1}
+
+    service.correct_role(case_id, "ADAEZE OKONKWO", "guardian")
+    assert slots() == before
+
+    service.correct_role(case_id, "KATIA", "victim")
+    assert slots() == before
+
+
+@pytest.mark.unit
 def test_present_pending_bucket_for_added_entity(service):
     text, offset = selection_in(service, "case_01_happy_path", "Assistant District Attorney")
     state = service.add_entity("case_01_happy_path", text, [offset])

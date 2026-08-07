@@ -120,7 +120,14 @@
 
   .sidebar-section { background: var(--canvas); border-radius: var(--radius-card); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--mute); text-transform: uppercase; }
-  .entity-row { background: #f4f5f3; border-radius: 16px; padding: 14px; font-size: 14px; line-height: 1.5; }
+  .entity-row { background: #f4f5f3; border-radius: 16px; padding: 14px; font-size: 14px; line-height: 1.5; border: 1px solid transparent; }
+  /* Escalation severity border, keyed off the same ESCALATION_COLORS map (review.py)
+     that colors the chip — emitted by escalations.html but had no rule until now, so
+     every escalated card rendered identically regardless of category. */
+  .entity-row--red { border-color: var(--negative); }
+  .entity-row--amber { border-color: var(--warning-deep); }
+  .entity-row--purple { border-color: var(--purple); }
+  .entity-row--gray { border-color: var(--mute); }
   .entity-row .mapping { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .entity-row .meta { font-size: 12px; color: var(--mute); font-weight: 600; margin-top: 2px; }
   .entity-row .desc { font-size: 13px; color: var(--body); margin-top: 4px; }
