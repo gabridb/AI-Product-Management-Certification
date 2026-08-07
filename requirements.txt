@@ -1,0 +1,7 @@
+# Render deploy: pip install -r requirements.txt
+# (mirrors [project.dependencies] in pyproject.toml, plus gunicorn for production serving —
+# `python app.py` / Flask's dev server, used locally via run/run.cmd, isn't used on Render)
+flask
+anthropic
+httpx
+gunicorn
