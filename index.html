@@ -8,6 +8,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site/style.css">
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GKLH5SRXC7"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  // Single-page app routed by hash — the router in site/app.js fires its own
+  // page_view per route (queue / review / metrics), so the automatic one is
+  // switched off here to avoid double-counting the first view.
+  gtag('config', 'G-GKLH5SRXC7', { send_page_view: false });
+</script>
 </head>
 <body>
 

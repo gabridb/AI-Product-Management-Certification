@@ -465,6 +465,19 @@
     if (el) el.classList.add("active");
   }
 
+  // gtag's automatic page_view is switched off in index.html (send_page_view:
+  // false) because this is a single hash-routed page — every real navigation
+  // happens here, not as a browser page load, so this is the only place a
+  // page_view can fire from.
+  function trackPageView(hash) {
+    if (typeof gtag !== "function") return;
+    gtag("event", "page_view", {
+      page_path: hash,
+      page_title: document.title,
+      page_location: location.href,
+    });
+  }
+
   function route() {
     const hash = location.hash || "#/";
     const reviewMatch = hash.match(/^#\/review\/(.+)$/);
@@ -476,6 +489,7 @@
       renderQueue();
     }
     window.scrollTo(0, 0);
+    trackPageView(hash);
   }
 
   window.addEventListener("hashchange", route);
